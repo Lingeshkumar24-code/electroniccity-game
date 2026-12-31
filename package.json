@@ -1,0 +1,35 @@
+{
+  "name": "electroniccity-game",
+  "version": "1.0.0",
+  "description": "An Electronic City driving and romance adventure for WebGL 2 browsers",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "preview": "vite preview",
+    "offline": "node offline.mjs",
+    "test": "npm run offline && node tests/game.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lingeshkumar24-code/electroniccity-game.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Lingeshkumar24-code/electroniccity-game/issues"
+  },
+  "homepage": "https://github.com/Lingeshkumar24-code/electroniccity-game#readme",
+  "dependencies": {
+    "@fontsource/anton": "^6.0.2",
+    "@fontsource/barlow": "^6.0.2",
+    "@fontsource/barlow-condensed": "^6.0.2",
+    "lucide": "^1.98.0",
+    "three": "^0.180.0",
+    "vite": "^7.3.8"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56",
+    "prettier": "^3.10.3"
+  }
+}

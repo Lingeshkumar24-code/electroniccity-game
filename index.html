@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#111416" />
+    <title>Monsoon Drive · Electronic City</title>
+    <link rel="preload" as="image" href="./monsoon.webp" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffb62c' d='M10 4h8L8 36H0zm11 0h8L19 36h-8zm11 0h8L30 36h-8z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="world"></div>
+    <main id="home">
+      <div class="art"></div>
+      <canvas id="drizzle"></canvas>
+      <nav>
+        <button id="sound" class="round" title="Toggle sound" aria-label="Toggle sound"></button
+        ><button class="round" title="Full screen" aria-label="Full screen" id="full">
+          <i data-lucide="maximize"></i>
+        </button>
+      </nav>
+      <section class="splash">
+        <div class="kicker"><b class="stripes"></b> ELECTRONIC CITY <span>/</span> BENGALURU</div>
+        <h1>MONSOON<br /><strong>DRIVE</strong></h1>
+        <div class="modes">
+          <button id="story" class="gold">
+            <i data-lucide="play" fill="currentColor"></i><span>Story Mode</span
+            ><i data-lucide="chevron-right"></i>
+          </button>
+          <button id="free"><i data-lucide="compass"></i>Free Roam<i data-lucide="chevron-right"></i></button>
+        </div>
+      </section>
+      <footer>
+        <div>
+          <button id="help"><i data-lucide="gamepad-2"></i>Controls</button
+          ><button id="prefs"><i data-lucide="settings"></i>Settings</button>
+        </div>
+        <div class="weather"><i data-lucide="cloud-rain"></i>24°C <em></em>18:32 IST</div>
+      </footer>
+    </main>
+    <div id="loading" hidden>
+      <b class="stripes"></b>
+      <h2>Entering Electronic City</h2>
+      <span>Loading streets…</span>
+    </div>
+    <section id="hud" hidden>
+      <div class="goal"><small></small><b></b><span></span></div>
+      <div class="toolbar">
+        <button id="sky" title="Change weather"></button
+        ><button class="round" id="pause" title="Pause"><i data-lucide="pause"></i></button>
+      </div>
+      <button id="map" title="City map">
+        <canvas width="340" height="340"></canvas><span>M · MAP</span>
+      </button>
+      <div id="marker"><i data-lucide="map-pin"></i><span></span></div>
+      <button id="action" class="gold"></button>
+      <div id="toast" hidden></div>
+      <div id="speed"></div>
+      <div class="keys">
+        <kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Drag</kbd> Look <kbd>Esc</kbd> Pause
+      </div>
+      <div id="stick"><b></b></div>
+      <button id="boost" class="round" aria-label="Sprint or brake"><i data-lucide="footprints"></i></button>
+    </section>
+    <div id="layer" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

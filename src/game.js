@@ -1,0 +1,580 @@
+import * as T from 'three'
+import { buildCity, roads, clamp } from './city'
+import { human, vehicle } from './models'
+import { places, names } from './story'
+
+const $ = (s) => document.querySelector(s),
+  sin = Math.sin,
+  cos = Math.cos,
+  pi = Math.PI
+const delta = (a, b) => Math.atan2(sin(b - a), cos(b - a))
+const range = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const pavement = (p) => roads.every((r) => Math.min(Math.abs(p.x - r), Math.abs(p.z - r)) > 9)
+const axisDist = (x) => Math.round(x / 104) * 104 - x
+const direction = (p) => (Math.abs(axisDist(p.z)) < Math.abs(axisDist(p.x)) ? 'x' : 'z')
+
+export async function createGame(prefs, ui) {
+  const probe = document.createElement('canvas').getContext('webgl2')
+  const ext = probe?.getExtension('WEBGL_debug_renderer_info')
+  const software =
+    ext && /swiftshader|llvmpipe|software/i.test(probe.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+  probe?.getExtension('WEBGL_lose_context')?.loseContext()
+  if (software && prefs.quality === 1) prefs.quality = 0
+  const renderer = new T.WebGLRenderer({ antialias: !software, powerPreference: 'high-performance' })
+  const canvas = renderer.domElement,
+    scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(58, 1, 0.06, 410)
+  $('#world').replaceChildren(canvas)
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const loader = new T.TextureLoader()
+  const [sky, asphalt, cast, ...wall] = await Promise.all(
+    ['sky.webp', 'asphalt.jpg', 'cast.webp', ...[0, 1, 2, 3].map((i) => 'wall' + i + '.webp')].map(
+      async (f) => {
+        const a = await loader.loadAsync(window.gameFiles?.[f] || './' + f)
+        a.colorSpace = T.SRGBColorSpace
+        return a
+      },
+    ),
+  )
+  sky.mapping = T.EquirectangularReflectionMapping
+  scene.background = sky
+  if (!software) {
+    const env = document.createElement('canvas')
+    env.width = 512
+    env.height = 256
+    env.getContext('2d').drawImage(sky.image, 0, 0, 512, 256)
+    scene.environment = new T.CanvasTexture(env)
+    scene.environment.colorSpace = T.SRGBColorSpace
+    scene.environment.mapping = T.EquirectangularReflectionMapping
+    scene.environmentIntensity = 0.52
+  }
+  scene.backgroundRotation.y = 2.09
+  // Keep the horizon behind the fog even on low draw distances.
+  const horizon = new T.Mesh(
+    new T.CylinderGeometry(1, 1, 0.6, 48, 1, true),
+    new T.MeshBasicMaterial({ color: 0xc2b4b3, side: T.BackSide }),
+  )
+  scene.add(horizon)
+  scene.fog = new T.FogExp2(0xe9c3ab, 0.009)
+  const ambient = new T.HemisphereLight(0xf0f6ff, 0xd0b59d, 1.6)
+  const sun = new T.DirectionalLight(0xffdda8, 3)
+  sun.castShadow = true
+  Object.assign(sun.shadow.camera, { left: -32, right: 32, bottom: -32, top: 32, near: 1, far: 135 })
+  sun.shadow.mapSize.set(1536, 1536)
+  sun.shadow.normalBias = 0.023
+  sun.shadow.bias = -0.00035
+  scene.add(ambient, sun, sun.target)
+  const city = buildCity(scene, { wall, asphalt })
+  const player = human(scene, cast),
+    car = vehicle(scene, 0x98a9b9)
+  const castMembers = places.map((p, i) => {
+    const npc = human(scene, cast, p.person)
+    npc.position.set(p.x, 0.16, p.z)
+    npc.rotation.y = i === 2 ? Math.PI : 0
+    return npc
+  })
+  const walkers = [],
+    traffic = []
+  for (let i = 0; i < 32; i++) {
+    const onX = i % 2 === 1,
+      dir = i % 4 < 2 ? 1 : -1,
+      street = ((Math.floor(i / 4) % 3) - 1) * 104
+    const obj =
+      i < 14
+        ? human(scene, cast, (i % 3) + 1, [0x315596, 0x85315a, 0xbdb6a7, 0x915743][i % 4])
+        : vehicle(scene, [0xb43225, 0xe9e9e5, 0x245263, 0x414342, 0x008342][i % 5], i % 5 === 4)
+    const data = { obj, onX, dir, street, s: ((i * 57) % 352) - 176, v: i < 14 ? 1.16 : 6.2 + (i % 6) }
+    obj.rotation.y = (onX ? pi / 2 : 0) + (dir < 0 ? pi : 0)
+    ;(i < 14 ? walkers : traffic).push(data)
+  }
+  function shade(w, d) {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const ctx = c.getContext('2d'),
+      a = ctx.createRadialGradient(32, 32, 3, 32, 32, 32)
+    a.addColorStop(0, '#090604cf')
+    a.addColorStop(0.55, '#10090470')
+    a.addColorStop(1, '#10090400')
+    ctx.fillStyle = a
+    ctx.fillRect(0, 0, 64, 64)
+    const s = new T.Mesh(
+      new T.PlaneGeometry(w, d),
+      new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }),
+    )
+    s.rotation.x = -pi / 2
+    s.position.y = 0.028
+    return s
+  }
+  if (software) {
+    const cache = new Map()
+    scene.traverse((a) => {
+      if (!a.material?.isMeshStandardMaterial) return
+      const m = a.material
+      if (!cache.has(m))
+        cache.set(
+          m,
+          new T.MeshLambertMaterial({
+            map: m.map,
+            color: m.color,
+            emissiveMap: m.emissiveMap,
+            emissive: m.emissive,
+          }),
+        )
+      a.material = cache.get(m)
+    })
+  }
+  const rim = new T.DirectionalLight(0xffdbad, 1.15)
+  rim.position.set(14, 6, 12)
+  scene.add(rim)
+  const shadow = shade(1.14, 0.88),
+    carShadow = shade(3, 6)
+  for (const a of [player, ...castMembers, ...walkers.map((p) => p.obj)]) a.add(shadow.clone())
+  for (const a of [car, ...traffic.map((p) => p.obj)]) a.add(carShadow.clone())
+
+  const drops = new Float32Array(1800 * 6)
+  const rainGeo = new T.BufferGeometry(),
+    rainMat = new T.LineBasicMaterial({ color: 0xe3ebff, transparent: true, depthWrite: false })
+  rainGeo.setAttribute('position', new T.BufferAttribute(drops, 3))
+  const rain = new T.LineSegments(rainGeo, rainMat)
+  rain.frustumCulled = false
+  scene.add(rain)
+  for (let i = 0; i < drops.length; i += 6) {
+    drops[i] = Math.random() * 38 - 19
+    drops[i + 1] = Math.random() * 19 - 5
+    drops[i + 2] = Math.random() * 38 - 19
+  }
+  let frozen = true,
+    time = 0,
+    yaw = 0,
+    tilt = 0.172,
+    target = -1,
+    driving = false,
+    speed = 0,
+    pace = 0,
+    stride = 0,
+    wet = 0,
+    state = 0,
+    drag = null,
+    stick = null,
+    joyX = 0,
+    joyY = 0,
+    action = null,
+    lookTime = 0,
+    skyText = '',
+    lastMap = -1
+  const keys = new Set()
+  const focus = () => (driving ? car : player)
+  const distance = (p) => Math.round(range(focus().position, p))
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(
+      Math.min(
+        software ? Math.min(0.65, 740 / innerWidth) : [0.72, 1, 1.65][prefs.quality],
+        devicePixelRatio,
+      ),
+    )
+    renderer.setSize(innerWidth, innerHeight)
+    camera.far = prefs.quality === 0 ? 111 : 285
+    camera.updateProjectionMatrix()
+  }
+  window.addEventListener('resize', resize)
+  function configure() {
+    resize()
+    renderer.shadowMap.enabled = prefs.quality > 0
+    state = prefs.weather || [3, 2, 1, 2][Math.floor(time / 70) % 4]
+    wet = state === 3 ? 1 : 0
+  }
+  function pause(flag) {
+    frozen = flag
+    keys.clear()
+    joyX = joyY = 0
+    drag = stick = null
+    $('#stick b').style.transform = ''
+    if (flag) ui.ambience(wet * 0.25, null)
+  }
+  function setTarget(i) {
+    const prev = target
+    target = i
+    const nearest =
+      target >= 0 && places[target].person === 1 ? target : prev >= 0 && places[prev].person === 1 ? prev : 0
+    castMembers.forEach((o, n) => (o.visible = places[n].person !== 1 || n === nearest))
+  }
+  function travel(i, start = false) {
+    const p = places[i],
+      xAxis = direction(p) === 'x'
+    driving = false
+    player.visible = true
+    speed = 0
+    pace = 0
+    const offset = start && i === 0 ? 7.5 : 2.4
+    yaw = xAxis ? -pi / 2 : 0
+    tilt = 0.18
+    const approach = [
+      [0, 0],
+      [2.15, 1.25],
+      [1.3, -2.1],
+      [2.25, 1.15],
+      [2.25, 1.15],
+      [1.3, -2.1],
+    ][i]
+    if (!i) player.position.set(p.x - 0.85, 0.16, p.z + offset)
+    else {
+      const [dx, dz] = approach
+      yaw = Math.atan2(dx, -dz) - 0.22
+      player.position.set(p.x - dx, 0.16, p.z - dz)
+    }
+    player.rotation.y = pi - yaw
+    car.position.copy(player.position)
+    car.position.y = 0.022
+    car.rotation.y = xAxis ? -pi / 2 : pi
+    if (xAxis) car.position.z = p.z + axisDist(p.z) - Math.sign(axisDist(p.z)) * 7
+    else car.position.x = p.x + axisDist(p.x) - Math.sign(axisDist(p.x)) * 7
+    $('#speed').textContent = ''
+    updateCamera()
+    lastMap = -1
+    hud()
+  }
+  function blocked(p, r) {
+    return (
+      Math.max(Math.abs(p.x), Math.abs(p.z)) > 214 ||
+      city.barriers.some((b) => Math.abs(p.x - b.x) < b.w + r && Math.abs(p.z - b.z) < b.d + r)
+    )
+  }
+  function enterExit() {
+    if (driving) {
+      let ok = false
+      for (const ang of [0, pi, pi / 2, -pi / 2]) {
+        const d = ang === 0 || ang === pi ? 2 : 3.1
+        const p = car.position
+          .clone()
+          .add(new T.Vector3(cos(car.rotation.y + ang) * d, 0, -sin(car.rotation.y + ang) * d))
+        if (!blocked(p, 0.28)) {
+          player.position.copy(p)
+          ok = true
+          break
+        }
+      }
+      if (!ok) return ui.notify('Move the car to a clear space')
+      player.rotation.y = car.rotation.y
+      speed = 0
+    } else {
+      yaw = pi - car.rotation.y
+      tilt = 0.235
+    }
+    driving = !driving
+    player.visible = !driving
+    if (!driving) {
+      tilt = 0.18
+      $('#speed').textContent = ''
+    }
+    hud()
+  }
+  function interact() {
+    if (!frozen) {
+      hud()
+      if (action) action()
+    }
+  }
+  $('#action').onclick = interact
+  window.addEventListener('keydown', (e) => {
+    if (frozen || e.repeat || ui.blocked()) return
+    if (['Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'KeyE'].includes(e.code))
+      e.preventDefault()
+    keys.add(e.code)
+    if (e.code === 'KeyE') interact()
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('blur', () => {
+    if (!frozen) ui.pause()
+  })
+  canvas.onpointerdown = (e) => {
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    canvas.setPointerCapture(e.pointerId)
+  }
+  canvas.onpointermove = (e) => {
+    if (drag?.id !== e.pointerId) return
+    yaw += (e.clientX - drag.x) * prefs.look * 0.000105
+    tilt = clamp(tilt + (e.clientY - drag.y) * 0.004, -0.085, 0.93)
+    drag.x = e.clientX
+    drag.y = e.clientY
+    lookTime = time
+  }
+  canvas.onlostpointercapture = () => (drag = null)
+  const pad = $('#stick')
+  pad.onpointerdown = (e) => {
+    stick = e.pointerId
+    pad.setPointerCapture(stick)
+    pad.onpointermove(e)
+  }
+  pad.onpointermove = (e) => {
+    if (stick !== e.pointerId) return
+    const r = pad.getBoundingClientRect(),
+      x = e.clientX - r.left - r.width / 2,
+      y = e.clientY - r.top - r.height / 2,
+      l = Math.max(36, Math.hypot(x, y))
+    joyX = x / l
+    joyY = -y / l
+    $('#stick b').style.transform = 'translate(' + joyX * 36 + 'px,' + -joyY * 36 + 'px)'
+  }
+  pad.onlostpointercapture = () => {
+    stick = null
+    joyX = joyY = 0
+    $('#stick b').style.transform = ''
+  }
+  $('#boost').onpointerdown = (e) => {
+    keys.add('Boost')
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  $('#boost').onlostpointercapture = () => keys.delete('Boost')
+  const key = (...names) => +names.some((k) => keys.has(k))
+  function move(dt) {
+    const f = clamp(key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + joyY, -1, 1),
+      r = clamp(key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + joyX, -1, 1)
+    if (driving) {
+      const brake = key('Space', 'Boost')
+      speed = clamp(speed + dt * f * (speed * f < 0 ? 19 : 9.4), -9, 26)
+      if (!f || brake) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - dt * (brake ? 28 : 4))
+      const p = car.position,
+        turn = (r * 1.88 * dt * clamp(speed / 3, -1, 1)) / (1 + Math.abs(speed) * 0.018)
+      car.rotation.y -= turn
+      const vec = new T.Vector3(sin(car.rotation.y), 0, cos(car.rotation.y))
+      const next = p.clone().addScaledVector(vec, speed * dt)
+      if (
+        [-1.26, 0, 1.26].some((d) => blocked(next.clone().addScaledVector(vec, d), 0.98)) ||
+        pavement(next) ||
+        traffic.some(
+          (t) => range(t.obj.position, next) < 2.8 && range(t.obj.position, p) > range(t.obj.position, next),
+        )
+      ) {
+        speed *= -0.19
+      } else p.copy(next)
+      if (!drag && (time - lookTime > 1.35 || r)) yaw += delta(yaw, pi - car.rotation.y) * Math.min(1, dt * 6)
+      $('#speed').textContent = Math.round(Math.abs(speed) * 3.6) + ' km/h'
+    } else {
+      $('#speed').textContent = ''
+      const l = Math.hypot(f, r),
+        run = key('ShiftLeft', 'ShiftRight', 'Boost'),
+        p = player.position
+      const amount = Math.min(1, l),
+        step = ((run ? 6.5 : 3.05) * dt) / Math.max(l, 1)
+      const dx = (r * cos(yaw) + f * sin(yaw)) * step,
+        dz = (r * sin(yaw) - f * cos(yaw)) * step
+      if (l) {
+        player.rotation.y += delta(player.rotation.y, Math.atan2(dx, dz)) * Math.min(1, 13 * dt)
+        const hit = (q) =>
+          blocked(q, 0.255) ||
+          range(q, car.position) < 1.56 ||
+          castMembers.some((n) => n.visible && range(q, n.position) < 0.6)
+        if (!hit({ x: p.x + dx, z: p.z })) p.x += dx
+        if (!hit({ x: p.x, z: p.z + dz })) p.z += dz
+      }
+      p.y = pavement(p) ? 0.16 : 0.025
+      pace += (amount - pace) * Math.min(1, dt * 15)
+      stride += dt * pace * (run ? 12 : 8)
+      player.userData.pose(time, stride, pace, run)
+    }
+  }
+  function updateCamera() {
+    const p = focus().position.clone()
+    p.y += driving ? 1.48 : 1.14
+    if (!driving) {
+      p.x += 0.58 * cos(yaw)
+      p.z += 0.58 * sin(yaw)
+    }
+    const d = driving ? 7.65 : window.innerWidth < 600 ? 3.85 : 3.47
+    const ray = new T.Vector3(-sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt))
+    let len = d
+    for (let i = 0.5; i <= d; i += 0.17) {
+      const q = p.clone().addScaledVector(ray, i)
+      if (blocked(q, 0.13)) {
+        len = i - 0.16
+        break
+      }
+    }
+    camera.position.copy(p).addScaledVector(ray, len)
+    camera.lookAt(p)
+    const size = camera.far * 0.87
+    horizon.position.set(p.x, -0.245 * size, p.z)
+    horizon.scale.setScalar(size)
+    sun.target.position.copy(p)
+    sun.position.copy(p).add(new T.Vector3(-25, 38, -32))
+  }
+  function weather(dt) {
+    state = prefs.weather || [3, 2, 1, 2][Math.floor(time / 70) % 4]
+    wet += ((state === 3 ? 1 : 0) - wet) * Math.min(1, dt * 0.59)
+    const clear = state === 1
+    scene.fog.density = (clear ? 0.005 : 0.0077 + 0.003 * wet) + (prefs.quality === 0 ? 0.006 : 0)
+    scene.fog.color.set(clear ? 0xffd5a7 : 0xb1b6c3)
+    scene.backgroundIntensity = clear ? 1.32 : 1 - 0.31 * wet
+    sun.intensity = clear ? 3.7 : 1.33 - wet * 0.46
+    city.road.visible = wet > 0.03 && prefs.quality > 0
+    city.road.material.uniforms.wetness.value = wet
+    rain.visible = wet > 0.06
+    rainMat.opacity = 0.195 * wet
+    if (rain.visible) {
+      rain.position.copy(camera.position)
+      for (let j = 0; j < drops.length; j += 6) {
+        drops[j + 1] -= dt * 16
+        drops[j] += dt * 1.05
+        if (drops[j + 1] < -4) {
+          drops[j + 1] += 18
+          drops[j] = Math.random() * 38 - 19
+        }
+        drops[j + 3] = drops[j] - 0.024
+        drops[j + 4] = drops[j + 1] + 0.32
+        drops[j + 5] = drops[j + 2]
+      }
+      rainGeo.attributes.position.needsUpdate = true
+    }
+    const m = (18 * 60 + 32 + Math.floor(time / 8)) % 1440,
+      txt =
+        ['', 'Clear', 'Cloudy', 'Rain'][state] +
+        '  ·  ' +
+        String(Math.floor(m / 60)).padStart(2, '0') +
+        ':' +
+        String(m % 60).padStart(2, '0')
+    if (txt !== skyText) {
+      $('#sky').textContent = skyText = txt
+    }
+    ui.ambience(wet, driving ? speed : null)
+  }
+  function simulate(dt) {
+    const pos = focus().position
+    city.train.position.z = ((time * 12 + 185) % 520) - 260
+    for (const t of [...traffic, ...walkers]) {
+      const walk = t.v < 2,
+        lane = t.street + t.dir * (t.onX ? -1 : 1) * (walk ? 10.1 : 3.04)
+      let next = t.s + dt * t.dir * t.v
+      if (Math.abs(next) > 236) next = -Math.sign(next) * 236
+      const q = t.onX ? { x: next, z: lane } : { x: lane, z: next }
+      if (
+        walk ||
+        [car.position, pos].every((p) => range(p, q) > 3.32 || range(p, q) >= range(p, t.obj.position))
+      )
+        t.s = next
+      t.obj.position.set(t.onX ? t.s : lane, walk && pavement(q) ? 0.16 : 0.025, t.onX ? lane : t.s)
+      t.obj.visible = range(t.obj.position, pos) < (walk ? 46 : 108)
+      if (t.obj.visible && walk) t.obj.userData.pose(time, time * 5, 0.66, false)
+    }
+    for (const t of city.trees) t.visible = range(t.position, pos) < 110
+    castMembers.forEach((n) => {
+      if (!n.visible) return
+      n.userData.pose(time, 0, 0, false)
+      if (range(n.position, pos) < 15) n.rotation.y = Math.atan2(pos.x - n.position.x, pos.z - n.position.z)
+    })
+  }
+  function hud() {
+    const p = focus().position,
+      el = $('#action')
+    const i = castMembers.findIndex((n) => n.visible && range(n.position, p) < 3.65)
+    const nearby = !driving && i >= 0
+    action = nearby ? () => ui.interact(i) : driving || range(p, car.position) <= 6.8 ? enterExit : null
+    el.hidden = !action
+    const text =
+      'E  ·  ' + (nearby ? 'Talk to ' + names[places[i].person] : driving ? 'Exit car' : 'Enter car')
+    if (el.textContent !== text) el.textContent = text
+    const hints = driving
+      ? '<kbd>WASD</kbd> Drive <kbd>Space</kbd> Brake <kbd>Esc</kbd> Pause'
+      : '<kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Drag</kbd> Look <kbd>Esc</kbd> Pause'
+    if ($('.keys').innerHTML !== hints) $('.keys').innerHTML = hints
+    const marker = $('#marker')
+    marker.hidden = target < 0 || (nearby && i === target)
+    if (!marker.hidden) {
+      const t = places[target],
+        v = new T.Vector3(t.x, 2.27, t.z).project(camera)
+      if (v.z > 1) {
+        v.x = delta(yaw, Math.atan2(t.x - p.x, p.z - t.z)) > 0 ? 1 : -1
+        v.y = 0
+      }
+      marker.style.left = clamp(v.x * 50 + 50, 6, 94) + '%'
+      marker.style.top = clamp(50 - v.y * 50, 21, 77) + '%'
+      marker.querySelector('span').textContent = distance(t) + ' m'
+    }
+    if (time - lastMap > 0.09) {
+      drawMap($('#map canvas'))
+      lastMap = time
+    }
+  }
+  function drawMap(c, full = false) {
+    const ctx = c.getContext('2d'),
+      w = c.width,
+      p = focus().position,
+      scale = full ? w / 464 : w / 143
+    ctx.fillStyle = '#172026'
+    ctx.fillRect(0, 0, w, w)
+    ctx.save()
+    ctx.translate(w / 2, w / 2)
+    ctx.scale(scale, scale)
+    if (!full) ctx.translate(-p.x, -p.z)
+    ctx.fillStyle = '#293338'
+    for (const b of city.barriers) ctx.fillRect(b.x - b.w, b.z - b.d, b.w * 2, b.d * 2)
+    ctx.fillStyle = '#515b60'
+    for (const r of roads) {
+      ctx.fillRect(-250, r - 6, 500, 12)
+      ctx.fillRect(r - 6, -250, 12, 500)
+    }
+    ctx.fillStyle = '#b5964e'
+    ctx.fillRect(-0.82, -250, 1.64, 500)
+    function dot(x, y, r, color) {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, 2 * pi)
+      ctx.fill()
+    }
+    if (target >= 0) {
+      ctx.strokeStyle = '#ffbb30'
+      ctx.setLineDash([3, 3])
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.z)
+      ctx.lineTo(places[target].x, places[target].z)
+      ctx.stroke()
+    }
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    places.forEach((t, i) => {
+      dot(t.x, t.z, full ? 10 : 5.3, target === i ? '#ffc137' : '#f8eee4')
+      ctx.font = 'bold ' + (full ? 12 : 7) + 'px sans-serif'
+      ctx.fillStyle = '#15191c'
+      ctx.fillText(i + 1, t.x, t.z)
+    })
+    if (!driving) {
+      dot(car.position.x, car.position.z, full ? 4 : 2.9, '#59dff9')
+    }
+    ctx.translate(p.x, p.z)
+    ctx.rotate(yaw)
+    ctx.scale(full ? 1.52 : 1, full ? 1.52 : 1)
+    ctx.beginPath()
+    ctx.moveTo(0, -5)
+    ctx.lineTo(4, 5)
+    ctx.lineTo(0, 3.2)
+    ctx.lineTo(-4, 5)
+    ctx.closePath()
+    ctx.fillStyle = 'white'
+    ctx.strokeStyle = '#182127'
+    ctx.setLineDash([])
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fill()
+    ctx.restore()
+    ctx.fillStyle = 'white'
+    ctx.font = 'bold 22px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('N', w / 2, 28)
+  }
+  let last = performance.now()
+  renderer.setAnimationLoop((now) => {
+    const dt = clamp((now - last) / 1000, 0, 0.1)
+    last = now
+    if (frozen) return
+    time += dt
+    move(dt)
+    simulate(dt)
+    updateCamera()
+    weather(dt)
+    hud()
+    renderer.render(scene, camera)
+  })
+  return { pause, configure, travel, drawMap, distance, setTarget }
+}
