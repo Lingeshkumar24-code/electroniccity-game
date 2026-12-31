@@ -12,15 +12,15 @@ Use Node.js 22.12 or newer with npm. Run `npm ci`, then `npm run dev`. Open the 
 
 ## Play
 
-Use WASD or the arrows to move. Drag to look around, hold Shift to run, and press E to talk or get into the silver car. Use Space to brake. M opens the city map with six fast-travel stops. R cycles weather. Escape pauses or closes a panel. Use 1 and 2 or click to choose dialogue. On phones, use the on-screen stick, action and sprint buttons, and tap the mini-map for travel.
+Use WASD or the arrows to move. Drag to look around, hold Shift to run, and press E to talk or get into the silver car. Use Space to brake and H to honk. M opens the city map with six fast-travel stops. R cycles weather. Escape pauses or closes a panel. Use 1 and 2 or click to choose dialogue. On phones, use the on-screen stick, action and sprint buttons, and tap the mini-map for travel.
 
-The blue point marks your car. The yellow pin marks the current chapter. Progress saves at chapter boundaries in local storage if available. Sound starts muted. Performance mode reduces drawing distance and disables shadow maps and mirror reflections. Automatic weather changes every 70 seconds of play.
+The blue point marks your car. The yellow pin marks the current chapter. Progress saves at chapter boundaries in local storage if available. Sound begins when you start a mode. Change the volume or mute it in Settings. Performance mode reduces drawing distance and disables shadow maps and mirror reflections. Automatic weather changes every 70 seconds of play.
 
 ## Scope and assets
 
 The streets and distances are compressed and fictionalized. Buildings are exterior sets. The game does not use Google imagery or live map data. Characters, traffic, and buildings use procedural meshes. Ananya, Karthik, Nisha and the events are fictional. The hero's appearance and the generated cover and character artwork are based on supplied reference photos. Raw photos are excluded.
 
-The sky and road use Poly Haven's CC0 [Sunset Fairway](https://polyhaven.com/a/sunset_fairway) and [Asphalt 02](https://polyhaven.com/a/asphalt_02). Building textures and portraits are generated artwork. Audio uses synthesized wind, rain, and engine noise. See THIRD-PARTY.txt for runtime software and font notices.
+The sky and road use Poly Haven's CC0 [Sunset Fairway](https://polyhaven.com/a/sunset_fairway) and [Asphalt 02](https://polyhaven.com/a/asphalt_02). Building textures and portraits are generated artwork. Audio uses locally bundled sound effects generated with Sound. Web Audio layers road traffic, rain, thunder, train movement, engine and tyre noise with speed, distance and direction cues. Footfalls follow the walking and running animations. Dialogue is displayed as text. See THIRD-PARTY.txt for runtime software and font notices.
 
 ## Browser checks
 

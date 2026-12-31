@@ -1,3 +1,4 @@
+import { play, footfall } from './audio'
 import * as T from 'three'
 import { buildCity, roads, clamp } from './city'
 import { human, vehicle } from './models'
@@ -262,6 +263,7 @@ export async function createGame(prefs, ui) {
       yaw = pi - car.rotation.y
       tilt = 0.235
     }
+    play('door', 0.66, driving ? 0.95 : 1.03)
     driving = !driving
     player.visible = !driving
     if (!driving) {
@@ -277,12 +279,16 @@ export async function createGame(prefs, ui) {
     }
   }
   $('#action').onclick = interact
+  $('#horn').onclick = () => {
+    if (driving && !frozen) play('horn', 0.42)
+  }
   window.addEventListener('keydown', (e) => {
     if (frozen || e.repeat || ui.blocked()) return
     if (['Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'KeyE'].includes(e.code))
       e.preventDefault()
     keys.add(e.code)
     if (e.code === 'KeyE') interact()
+    if (e.code === 'KeyH' && driving) play('horn', 0.42)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   window.addEventListener('blur', () => {
@@ -360,6 +366,8 @@ export async function createGame(prefs, ui) {
         step = ((run ? 6.5 : 3.05) * dt) / Math.max(l, 1)
       const dx = (r * cos(yaw) + f * sin(yaw)) * step,
         dz = (r * sin(yaw) - f * cos(yaw)) * step
+      const oldX = p.x,
+        oldZ = p.z
       if (l) {
         player.rotation.y += delta(player.rotation.y, Math.atan2(dx, dz)) * Math.min(1, 13 * dt)
         const hit = (q) =>
@@ -371,7 +379,9 @@ export async function createGame(prefs, ui) {
       }
       p.y = pavement(p) ? 0.16 : 0.025
       pace += (amount - pace) * Math.min(1, dt * 15)
+      const prevStep = Math.floor(stride / pi)
       stride += dt * pace * (run ? 12 : 8)
+      if (Math.floor(stride / pi) !== prevStep && (p.x !== oldX || p.z !== oldZ)) footfall(run)
       player.userData.pose(time, stride, pace, run)
     }
   }
@@ -437,7 +447,14 @@ export async function createGame(prefs, ui) {
     if (txt !== skyText) {
       $('#sky').textContent = skyText = txt
     }
-    ui.ambience(wet, driving ? speed : null)
+    ui.ambience(wet, driving ? speed : null, {
+      accelerating: driving && (key('KeyW', 'ArrowUp') || joyY > 0.1),
+      listener: focus().position,
+      train: city.train.position,
+      traffic,
+      time,
+      yaw,
+    })
   }
   function simulate(dt) {
     const pos = focus().position
@@ -474,8 +491,9 @@ export async function createGame(prefs, ui) {
     const text =
       'E  ·  ' + (nearby ? 'Talk to ' + names[places[i].person] : driving ? 'Exit car' : 'Enter car')
     if (el.textContent !== text) el.textContent = text
+    $('#horn').hidden = !driving
     const hints = driving
-      ? '<kbd>WASD</kbd> Drive <kbd>Space</kbd> Brake <kbd>Esc</kbd> Pause'
+      ? '<kbd>WASD</kbd> Drive <kbd>H</kbd> Horn <kbd>Space</kbd> Brake <kbd>Esc</kbd> Pause'
       : '<kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Drag</kbd> Look <kbd>Esc</kbd> Pause'
     if ($('.keys').innerHTML !== hints) $('.keys').innerHTML = hints
     const marker = $('#marker')

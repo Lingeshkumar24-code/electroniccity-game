@@ -1,38 +1,141 @@
-// Synthesized ambience, without a soundtrack or remote audio requests.
-let ac, rain, motor, volume, engine
-export function enable(on) {
-  if (!ac && on && window.AudioContext) {
-    ac = new AudioContext()
-    volume = ac.createGain()
-    volume.connect(ac.destination)
-    const noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate)
-    const data = noise.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    const src = ac.createBufferSource(),
-      filter = ac.createBiquadFilter()
-    src.buffer = noise
-    src.loop = true
-    filter.frequency.value = 1600
-    rain = ac.createGain()
-    rain.gain.value = 0.08
-    src.connect(filter).connect(rain).connect(volume)
-    src.start()
-    motor = ac.createOscillator()
-    motor.type = 'triangle'
-    engine = ac.createGain()
-    engine.gain.value = 0
-    motor.connect(engine).connect(volume)
-    motor.start()
-  }
-  if (ac) {
-    if (on) ac.resume()
-    volume.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.08)
+// The first menu gesture unlocks audio. Each loop has an independent spatial mix.
+let ctx,
+  master,
+  on = false,
+  level = 0.8,
+  step = 0,
+  lastHorn = -1
+const buffers = new Map(),
+  loops = new Map()
+const beds = ['rain', 'motor', 'city', 'rail', 'tires']
+const shots = ['door', 'horn', 'weights', 'thunder', ...Array.from({ length: 6 }, (_, i) => 'walk' + i)]
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+
+async function load(name) {
+  const file = name + '.mp3'
+  const res = await fetch(window.gameFiles?.[file] || './' + file)
+  if (!res.ok) throw Error('Could not load ' + file)
+  const data = await ctx.decodeAudioData(await res.arrayBuffer())
+  buffers.set(name, data)
+  if (beds.includes(name)) {
+    loops.set(name, channel(name, true))
+    if (name === 'tires') loops.set('passing', channel(name, true, 0.37))
+    if (name === 'motor') loops.set('traffic', channel(name, true, 0.5))
+    if (name === 'rain' || name === 'city') mix(name, 0.23)
   }
 }
-export function ambience(wet, speed) {
-  if (!ac) return
-  const t = ac.currentTime
-  rain.gain.setTargetAtTime(0.006 + wet * 0.085, t, 0.25)
-  engine.gain.setTargetAtTime(speed == null ? 0 : 0.06, t, 0.08)
-  motor.frequency.setTargetAtTime(49 + Math.abs(speed || 0) * 4, t, 0.08)
+function channel(name, loop, offset = 0) {
+  const source = ctx.createBufferSource(),
+    gain = ctx.createGain(),
+    pan = ctx.createStereoPanner()
+  source.buffer = buffers.get(name)
+  source.loop = loop
+  gain.gain.value = 0
+  source.connect(gain).connect(pan).connect(master)
+  if (loop) source.start(0, source.buffer.duration * offset)
+  return { source, gain, pan }
+}
+export function enable(active, amount) {
+  if (amount !== undefined) level = amount / 100
+  on = active
+  if (!ctx && on && window.AudioContext) {
+    ctx = new AudioContext()
+    master = ctx.createGain()
+    master.gain.value = 0
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -9
+    limiter.ratio.value = 6
+    limiter.attack.value = 0.005
+    master.connect(limiter).connect(ctx.destination)
+    for (const name of [...beds, ...shots])
+      load(name).catch((e) => console.warn('Audio unavailable', name, e))
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) ctx.suspend()
+      else if (on) ctx.resume()
+    })
+  }
+  if (!ctx) return
+  if (on) ctx.resume()
+  master.gain.setTargetAtTime(on ? level : 0, ctx.currentTime, 0.03)
+}
+function mix(name, volume, pitch = 1, side = 0) {
+  const track = loops.get(name)
+  if (!track) return
+  const t = ctx.currentTime
+  track.gain.gain.setTargetAtTime(volume, t, 0.085)
+  track.pan.pan.setTargetAtTime(clamp(side, -1, 1), t, 0.095)
+  track.source.playbackRate.setTargetAtTime(pitch, t, 0.125)
+}
+export function play(name, volume = 1, pitch = 1, side = 0) {
+  if (!ctx || !on || !buffers.has(name)) return
+  if (name === 'horn') {
+    if (ctx.currentTime - lastHorn < 0.55) return
+    lastHorn = ctx.currentTime
+  }
+  const { source, gain, pan } = channel(name, false)
+  gain.gain.value = volume
+  pan.pan.value = clamp(side, -1, 1)
+  source.playbackRate.value = pitch
+  source.start()
+}
+export function footfall(run) {
+  step = (step + 1) % 6
+  play('walk' + step, run ? 0.94 : 0.68, (run ? 1.15 : 0.98) + Math.random() * 0.06, step % 2 ? 0.12 : -0.12)
+}
+
+let lastStorm = 0,
+  lastWeight = -10
+export function ambience(wet, speed, world) {
+  if (!ctx || !on) return
+  const inside = speed != null,
+    v = Math.abs(speed || 0),
+    cabin = inside ? 0.49 : 1
+  const bed = world ? 1 : 0.42
+  mix('city', 0.32 * cabin * bed)
+  mix('rain', wet * 0.57 * cabin * bed)
+  // Drop revs as the automatic transmission shifts, and distinguish coasting.
+  const gear = v < 8 ? 0 : v < 16 ? 1 : 2
+  const rpm = 0.63 + v * 0.066 - gear * 0.32 + (world?.accelerating ? 0.14 : 0)
+  mix('motor', inside ? 0.45 + v * 0.009 : 0, rpm)
+  mix('tires', (v / 26) * (0.29 + 0.34 * wet), 0.65 + v * 0.031)
+  if (!world) {
+    for (const name of ['rail', 'passing', 'traffic']) mix(name, 0)
+    return
+  }
+  const { listener, yaw, traffic, train, time } = world
+  const point = (p) => {
+    const x = p.x - listener.x,
+      z = p.z - listener.z,
+      dist = Math.hypot(x, z)
+    return { x, z, dist, pan: (x * Math.cos(yaw) + z * Math.sin(yaw)) / (dist + 3) }
+  }
+  const metro = point(train)
+  mix(
+    'rail',
+    0.87 * cabin * Math.max(0, 1 - metro.dist / 56) ** 2,
+    1 - (0.07 * metro.z) / (metro.dist + 6),
+    metro.pan,
+  )
+  let closest = 35,
+    side = 0,
+    doppler = 1
+  for (const t of traffic) {
+    const p = point(t.obj.position)
+    if (p.dist >= closest) continue
+    closest = p.dist
+    side = p.pan
+    doppler = 1 - ((t.dir * (t.onX ? p.x : p.z)) / (p.dist + 1)) * 0.13
+  }
+  const passing = (1 - closest / 35) ** 2 * cabin
+  mix('traffic', 0.38 * passing, 1.12 * doppler, side)
+  mix('passing', (0.19 + 0.21 * wet) * passing, doppler, side)
+  if (time - lastStorm > 22 && wet > 0.78) {
+    play('thunder', 0.3 * cabin, 0.88 + Math.random() * 0.19, Math.random() - 0.5)
+    lastStorm = time + Math.random() * 28
+  }
+  const gym = point({ x: -88, z: -40 })
+  if (gym.dist < 14 && time - lastWeight > 9) {
+    play('weights', 0.46 * cabin * (1 - gym.dist / 14), 0.92 + Math.random() * 0.15, gym.pan)
+    lastWeight = time + Math.random() * 5
+  }
 }

@@ -63,7 +63,8 @@ function save(key, obj) {
     localStorage.setItem(key, JSON.stringify(obj))
   } catch {}
 }
-let prefs = load('drive-settings', { audio: false, weather: 0, quality: 1, look: 50 })
+let prefs = load('drive-settings', { audio: true, weather: 0, quality: 1, look: 50 })
+prefs.volume ??= 80
 let slot = load('drive-story', { index: 0, trust: 0 }),
   mode = '',
   game,
@@ -108,7 +109,8 @@ function drizzle(t) {
 }
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drizzle)
 $('#sound').onclick = () => {
-  enable((prefs.audio = !prefs.audio))
+  if (!prefs.volume) prefs.volume = 80
+  enable((prefs.audio = !prefs.audio), prefs.volume)
   sync()
 }
 $('#full').onclick = async () => {
@@ -167,6 +169,7 @@ function help() {
     ['Walk or drive', 'W A S D / arrows'],
     ['Sprint on foot', 'Shift'],
     ['Brake in car', 'Space'],
+    ['Horn in car', 'H'],
     ['Look around', 'Drag'],
     ['Talk / enter or exit car', 'E'],
     ['City map / fast travel', 'M'],
@@ -200,7 +203,9 @@ function settings() {
     'Settings',
     '<div class="row">Sound<button id="mute">' +
       (prefs.audio ? 'On' : 'Off') +
-      '</button></div><div class="row">Weather' +
+      '</button></div><label class="row">Volume<input id="volume" type="range" min="0" max="100" value="' +
+      prefs.volume +
+      '"></label><div class="row">Weather' +
       select(weathers, 'weather') +
       '</div><div class="row">Graphics' +
       select(['Performance', 'Balanced', 'High'], 'quality') +
@@ -209,7 +214,8 @@ function settings() {
       '"></label>',
   )
   $('#mute').onclick = (e) => {
-    enable((prefs.audio = !prefs.audio))
+    if (!prefs.volume) $('#volume').value = prefs.volume = 80
+    enable((prefs.audio = !prefs.audio), prefs.volume)
     e.currentTarget.textContent = prefs.audio ? 'On' : 'Off'
     sync()
   }
@@ -219,7 +225,14 @@ function settings() {
       sync()
       game?.configure()
     }
-  $('input').oninput = (e) => {
+  $('#volume').oninput = (e) => {
+    prefs.volume = Number(e.target.value)
+    prefs.audio = prefs.volume > 0
+    enable(prefs.audio, prefs.volume)
+    $('#mute').textContent = prefs.audio ? 'On' : 'Off'
+    sync()
+  }
+  $('input:not(#volume)').oninput = (e) => {
     prefs.look = +e.target.value
     sync()
   }
@@ -284,7 +297,7 @@ async function start(m) {
   mode = m
   $('#loading').hidden = false
   $('#home').hidden = true
-  enable(prefs.audio)
+  enable(prefs.audio, prefs.volume)
   try {
     if (!game) {
       const { createGame } = await import('./game')
