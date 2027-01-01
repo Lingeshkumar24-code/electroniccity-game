@@ -1,3 +1,4 @@
+import { makeFace } from './face'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -95,10 +96,10 @@ function fabric() {
   for (let y = 0; y < 512; y++)
     for (let x = 0; x < 512; x++) {
       const i = (x + 512 * y) * 4
-      const cloth = 191 + 23 * Math.random() + 7 * Math.cos(x * 1.6 + y * 0.11)
+      const cloth = 188 + 30 * Math.random() + 7 * Math.cos(x * 1.6 + y * 0.11)
       const slope = 14 * Math.cos(x * 0.024) + 17 * Math.sin(x * 0.012)
       const folds = Math.sin((y + slope) * 0.173 + Math.sin(0.034 * x)) * Math.cos((y + 2 * slope) * 0.084)
-      const shadows = 42 * folds * (0.28 + 0.72 * Math.pow(y / 512, 3))
+      const shadows = 26 * folds * (0.28 + 0.72 * Math.pow(y / 512, 3))
       img.data[i] = img.data[i + 1] = img.data[i + 2] = cloth + shadows
       img.data[i + 3] = 255
     }
@@ -116,10 +117,11 @@ export function human(scene, cast, id = 0, shirtColor) {
     arms = [],
     legs = [],
     knees = [],
+    feet = [],
     elbows = []
   const skin = female ? 0xb46a48 : 0xa55c39,
     hair = 0x161216,
-    cloth = shirtColor || [0x52545c, 0x087a75, 0x7c3337, 0xf8a522][id],
+    cloth = shirtColor || [0x63666f, 0x087a75, 0x7c3337, 0xf8a522][id],
     pants = female ? 0x28202b : 0x1b2436
   const tshirt = new T.MeshStandardMaterial({ color: cloth, map: jersey, roughness: 1 })
   // Elliptic cross sections follow the pelvis, ribcage, chest and shoulder line.
@@ -140,45 +142,49 @@ export function human(scene, cast, id = 0, shirtColor) {
     [0.575, 0.088, 0.082],
     [0.565, 0, 0],
   ])
-  cyl(body, skin, 0, 0.596, 0, 0.077, 0.174, 18, 0.069)
+  // Transition from trapezius to the jaw with a softer shadow below the chin.
+  const neckColor = new T.Color(female ? 0xa96241 : 0x98583c)
+  const neck = loft(body, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), [
+    [0.53, 0.121, 0.096, -0.009],
+    [0.568, 0.083, 0.079, -0.008],
+    [0.59, 0.073, 0.067, -0.006],
+    [0.623, 0.065, 0.062, -0.01],
+    [0.664, 0.069, 0.062, -0.006],
+    [0.706, 0.068, 0.058, -0.006],
+  ])
+  const neckRGB = []
+  for (const shade of [0.82, 0.86, 0.83, 0.52, 0.46, 0.61])
+    for (let n = 0; n <= 24; n++) neckRGB.push(...neckColor.clone().multiplyScalar(shade).toArray())
+  neck.geometry.setAttribute('color', new T.Float32BufferAttribute(neckRGB, 3))
   const head = group(body, 0, 0.615, 0.019)
-  const faceMat = new T.MeshStandardMaterial({
-    map: cast,
-    roughness: 1,
-    emissiveMap: cast,
-    emissive: 0x393939,
-  })
-  const rings = [
-    [0, 0.036, 0.04, 0.047],
-    [0.015, 0.054, 0.06, 0.031],
-    [0.04, 0.07, 0.076, 0.016],
-    [0.066, 0.077, 0.085, 0.009],
-    [0.09, 0.081, 0.091, 0.005],
-    [0.105, 0.082, 0.092, 0.004],
-    [0.12, 0.084, 0.091],
-    [0.142, 0.084, 0.089],
-    [0.155, 0.084, 0.094],
-    [0.185, 0.086, 0.092],
-    [0.22, 0.081, 0.089],
-    [0.25, 0.045, 0.055],
-    [0.254, 0, 0],
-  ]
-  loft(head, faceMat, rings, 40, id)
-  oval(head, hair, 0, 0.143, -0.048, 0.086, 0.123, 0.083)
-  oval(head, hair, 0, 0.212, -0.016, 0.096, 0.066, 0.117)
-  for (let t = 0; t < 8; t++) {
-    const a = oval(
+  const detailed = !shirtColor
+  const skull = new T.MeshStandardMaterial({ color: hair, roughness: 0.92, map: jersey })
+  oval(head, skin, 0, 0.107, -0.016, 0.08, 0.103, 0.075)
+  oval(head, skin, 0, 0.071, 0.016, 0.073, 0.065, 0.048)
+  oval(head, skull, 0, 0.149, -0.046, 0.094, 0.117, 0.081)
+  oval(head, skull, 0, 0.2, -0.012, 0.092, 0.071, 0.075)
+  for (let j = 0; j < 11; j++) {
+    const side = j / 10 - 0.5
+    const curl = oval(
       head,
-      hair,
-      0.053 - t * 0.014,
-      0.237 - 0.0008 * t,
-      0.03,
-      0.037,
-      0.035 + 0.008 * Math.sin(t * 0.5),
-      0.08,
+      skull,
+      side * 0.13,
+      0.23 - side * side * 0.109,
+      -0.011 + 0.008 * Math.cos(j),
+      0.034,
+      0.039,
+      0.073,
     )
-    a.rotation.z = -0.5
-    a.rotation.y = 0.31
+    curl.rotation.set(-0.17, 0.23, -0.67)
+  }
+  if (!detailed) {
+    oval(head, skin, 0, 0.11, 0.036, 0.078, 0.094, 0.058)
+    oval(head, skin, 0, 0.088, 0.089, 0.015, 0.024, 0.019)
+    for (const side of [-1, 1]) {
+      oval(head, hair, side * 0.033, 0.114, 0.088, 0.013, 0.005, 0.005)
+      oval(head, hair, side * 0.033, 0.129, 0.086, 0.02, 0.004, 0.005)
+    }
+    oval(head, 0x713a2a, 0, 0.052, 0.079, 0.022, 0.004, 0.007)
   }
   if (female) {
     oval(head, hair, 0, 0.049, -0.102, 0.116, 0.242, 0.062)
@@ -190,24 +196,41 @@ export function human(scene, cast, id = 0, shirtColor) {
       [0.12, 0.183, 0.127],
     ])
   } else {
-    const collar = mesh(body, new T.TorusGeometry(0.093, 0.009, 6, 32), 0x282a2f, 0, 0.563, 0.006)
-    collar.rotation.x = 1.44
-    const chain = mesh(body, new T.TorusGeometry(0.119, 0.0029, 5, 42), 0xfac45d, 0, 0.535, 0.025)
-    chain.rotation.x = 1.04
-    chain.scale.y = 1.24
+    const collar = mesh(body, new T.TorusGeometry(0.091, 0.006, 8, 32), 0x39393f, 0, 0.575, 0.002)
+    collar.rotation.x = 1.66
+    if (!shirtColor) {
+      const path = new T.CatmullRomCurve3(
+        [
+          [-0.074, 0.589, -0.024],
+          [-0.081, 0.576, 0.042],
+          [-0.079, 0.547, 0.095],
+          [-0.047, 0.507, 0.127],
+          [0, 0.483, 0.137],
+          [0.047, 0.507, 0.127],
+          [0.079, 0.547, 0.095],
+          [0.081, 0.576, 0.042],
+          [0.074, 0.589, -0.024],
+        ].map((p) => new T.Vector3(...p)),
+      )
+      mesh(
+        body,
+        new T.TubeGeometry(path, 48, 0.00165, 6),
+        new T.MeshStandardMaterial({ color: 0xe2cda6, roughness: 0.23, metalness: 0.3 }),
+      )
+    }
   }
   for (const side of [-1, 1]) {
     oval(head, skin, side * 0.084, 0.095, -0.002, 0.016, 0.029, 0.017)
-    const arm = group(body, side * 0.218, 0.463, 0)
+    const arm = group(body, side * 0.206, 0.46, 0)
     arms.push(arm)
     loft(arm, tshirt, [
-      [-0.17, 0.078, 0.079],
+      [-0.17, 0.075, 0.081],
       [-0.161, 0.08, 0.08],
       [-0.05, 0.085, 0.091],
       [0.018, 0.081, 0.088],
-      [0.061, 0.061, 0.069],
-      [0.076, 0.035, 0.04],
-      [0.081, 0, 0],
+      [0.061, 0.058, 0.067, 0, -side * 0.021],
+      [0.076, 0.049, 0.043, 0, -side * 0.037],
+      [0.084, 0, 0, 0, -side * 0.056],
     ])
     loft(arm, skin, [
       [-0.33, 0.046, 0.049],
@@ -253,40 +276,85 @@ export function human(scene, cast, id = 0, shirtColor) {
       [-0.041, 0.064, 0.075],
       [0.03, 0.071, 0.078],
     ])
-    box(knee, 0xe9e2d5, 0, -0.47, 0.041, 0.126, 0.047, 0.269, 0.022)
-    box(knee, 0x232326, 0, -0.431, 0.041, 0.125, 0.078, 0.261, 0.032)
-    oval(knee, 0x303135, 0, -0.405, 0, 0.061, 0.055, 0.101)
+    const ankle = group(knee, 0, -0.4, 0)
+    feet.push(ankle)
+    box(ankle, 0xe9e2d5, 0, -0.07, 0.041, 0.126, 0.047, 0.269, 0.022)
+    box(ankle, 0x232326, 0, -0.031, 0.041, 0.125, 0.078, 0.261, 0.032)
+    oval(ankle, 0x303135, 0, -0.005, 0, 0.061, 0.055, 0.101)
     for (let k = 0; k < 4; k++)
-      box(knee, 0xccc5b8, 0, -0.363 - k * 0.008, 0.045 + k * 0.015, 0.066, 0.006, 0.006)
+      box(ankle, 0xccc5b8, 0, 0.037 - k * 0.008, 0.045 + k * 0.015, 0.066, 0.006, 0.006)
+    batch(ankle)
     batch(elbow)
     batch(knee)
   }
   batch(head)
+  const animate = detailed ? makeFace(head, cast, id) : null
+  head.scale.setScalar(1.052)
   batch(body)
-  if (female) root.scale.set(0.85, 0.945, 0.94)
+  if (female) root.scale.set(0.79, 0.94, 0.88)
+  root.userData.head = head
+  root.userData.body = body
   root.traverse((c) => {
     if (c.isMesh) c.castShadow = true
   })
-  root.userData.pose = (t, stride, amount, run) => {
-    body.position.y = 0.927 + 0.006 * Math.sin(t * 2) + Math.abs(Math.sin(stride)) * 0.04 * amount
-    body.rotation.x = amount * (run ? 0.21 : 0.06)
-    body.rotation.y = Math.sin(stride) * amount * 0.105
-    head.rotation.y = Math.sin(t * 1.2) * 0.06
+  root.userData.pose = (t, stride, amount, run, voice = 0, sit = false, driving = false) => {
+    animate?.(t, voice)
+    const breath = Math.sin(t * 1.92)
+    const sway = Math.cos(stride) * amount
+    const bounce = 1 - Math.abs(Math.sin(stride))
+    body.position.y = sit ? 0.505 : 0.915 + breath * 0.004 + (bounce * (run ? 0.071 : 0.031) - 0.022) * amount
+    body.position.x = 0.016 * sway + 0.005 * Math.sin(t * 1.5) * (1 - amount)
+    body.rotation.set(
+      sit ? 0.08 : amount * (run ? 0.19 : 0.055) + 0.012 * breath,
+      Math.sin(stride) * amount * 0.135,
+      -0.029 * sway + 0.012 * breath,
+    )
+    head.rotation.set(
+      (sit && !driving ? 0.135 : 0) - body.rotation.x * 0.48 + 0.018 * breath + voice * 0.066,
+      Math.sin(t * 1.2) * 0.046 - body.rotation.y * 0.57,
+      Math.sin(t * 0.89) * 0.029,
+    )
     for (let i = 0; i < 2; i++) {
       const a = stride + Math.PI * i,
-        b = Math.sin(a) * amount
-      legs[i].rotation.x = b * (run ? 0.8 : 0.5) - 0.06
-      knees[i].rotation.x = 0.09 + Math.max(0, Math.cos(a)) * amount * (run ? 1.25 : 0.62)
-      arms[i].rotation.x = -b * (run ? 0.78 : 0.47) + 0.1 + amount * 0.23
-      elbows[i].rotation.x = -0.2 - amount * (run ? 1.1 : 0.44)
+        side = i ? 1 : -1
+      // Two-link leg, heel plant and bent recovery. Ankles counter-rotate.
+      const cycle = (a / (Math.PI * 2)) % 1,
+        contact = run ? 0.38 : 0.56
+      const phase = cycle < contact ? cycle / contact : (cycle - contact) / (1 - contact)
+      const swing = cycle >= contact
+      const reach = (run ? 0.405 : 0.336) * amount
+      const z = swing ? -reach * Math.cos(phase * Math.PI) : reach * (1 - 2 * phase)
+      const lift = swing ? Math.sin(Math.PI * phase) * amount * (run ? 0.32 : 0.133) : 0
+      const h = body.position.y - 0.11 - lift
+      const flex = Math.acos(
+        T.MathUtils.clamp((h * h + z * z - 0.417 ** 2 - 0.4 ** 2) / (2 * 0.417 * 0.4), -0.998, 0.999),
+      )
+      const hip = -Math.atan2(z, h) - Math.atan2(0.4 * Math.sin(flex), 0.417 + 0.4 * Math.cos(flex))
+      legs[i].rotation.x = sit ? -1.52 : hip
+      knees[i].rotation.x = sit ? 1.53 : flex
       legs[i].position.y = body.position.y - 0.017
+      feet[i].rotation.x = sit ? 0 : -hip - flex + lift * 2
+      const armSwing = Math.cos(a - 0.22) * amount
+      const press = Math.sin(t * 6 + i * 4) * 0.026 + Math.sin(t * 9 + i * 3) * 0.012
+      arms[i].rotation.x = sit
+        ? driving
+          ? -0.42
+          : -0.58 + press
+        : armSwing * (run ? 0.8 : 0.47) + 0.117 + amount * 0.21 + side * 0.02 * breath
+      arms[i].rotation.z = side * (sit ? -0.063 : 0.102 + 0.022 * breath + 0.052 * amount)
+      elbows[i].rotation.y = sit && !driving ? -side * 0.18 : 0
+      elbows[i].rotation.x = sit
+        ? driving
+          ? -1.08
+          : -1.47 - press * 0.26
+        : -0.24 - amount * (run ? 1.12 : 0.45) - voice * 0.09
     }
   }
   root.userData.pose(0, 0, 0)
   return root
 }
 
-export function vehicle(scene, color, auto = false) {
+export function vehicle(scene, color, auto = false, playable = false) {
   const g = group(scene)
   const blackPlate = 0x242529,
     piHalf = Math.PI / 2,
@@ -298,18 +366,60 @@ export function vehicle(scene, color, auto = false) {
   const rear = paint(0xff2614, false),
     light = paint(0xfff5c3, false)
   if (auto) {
-    box(g, body, 0, 0.534, 0, 1.32, 0.67, 2.38, 0.19)
-    box(g, 0xf7b211, 0, 1.224, -0.145, 1.36, 1.12, 2.14, 0.22)
-    box(g, glass, 0, 1.232, 0.834, 1.188, 0.686, 0.198, 0.088)
-    box(g, trim, 0, 1.26, -1.22, 0.78, 0.315, 0.02, 0.01)
-    box(g, trim, 0, 0.285, -1.18, 1.21, 0.184, 0.14, 0.035)
-    box(g, 0xe6af11, 0, 0.49, -1.203, 0.405, 0.128, 0.025)
+    const yellow = new T.MeshStandardMaterial({ color: 0xffb711, roughness: 0.53 })
+    const green = body
+    box(g, trim, 0, 0.321, -0.23, 1.39, 0.24, 2.27, 0.11)
+    box(g, green, 0, 0.59, -0.95, 1.45, 0.73, 0.89, 0.155)
+    box(g, yellow, 0, 1.685, -0.16, 1.49, 0.28, 2.52, 0.135)
+    box(g, yellow, 0, 1.2, -1.304, 1.456, 0.946, 0.191, 0.091)
+    box(g, trim, 0, 1.264, -1.401, 1.01, 0.426, 0.053, 0.024)
+    box(g, glass, 0, 1.264, -1.435, 0.92, 0.355, 0.027, 0.012)
+    box(g, green, 0, 0.593, 0.898, 1.38, 0.59, 0.389, 0.17)
+    box(g, glass, 0, 1.255, 1.002, 1.256, 0.722, 0.078, 0.036).rotation.x = -0.13
+    box(g, trim, 0, 1.099, 1.073, 0.66, 0.026, 0.02).rotation.z = 0.37
+    box(g, trim, 0, 0.592, -0.761, 1.27, 0.192, 0.42, 0.08)
+    box(g, trim, 0, 0.81, -0.981, 1.26, 0.5, 0.126, 0.06)
+    box(g, trim, 0, 0.576, 0.167, 0.66, 0.18, 0.46, 0.076)
+    box(g, trim, 0, 0.86, -0.092, 0.65, 0.52, 0.11, 0.05)
+    box(g, trim, 0, 0.23, -1.366, 1.4, 0.12, 0.107, 0.05)
+    for (let i = 0; i < 5; i++) box(g, trim, 0, 0.635 - i * 0.044, -1.408, 0.64, 0.021, 0.018)
+    box(g, 0xfaba12, 0, 0.349, -1.42, 0.45, 0.147, 0.025)
+    for (let i = -4; i <= 4; i++) box(g, trim, i * 0.046, 0.349, -1.437, 0.023, 0.08, 0.009)
     for (const s of [-1, 1]) {
-      box(g, trim, s * 0.677, 1.07, -0.117, 0.024, 0.856, 1.48)
-      box(g, 0xffba1d, s * 0.699, 1.12, -0.209, 0.025, 0.938, 0.064)
-      box(g, light, s * 0.386, 0.59, 1.16, 0.234, 0.147, 0.064)
-      box(g, rear, s * 0.511, 0.591, -1.18, 0.128, 0.19, 0.045)
+      box(g, green, s * 0.65, 0.414, -0.114, 0.106, 0.101, 1.824)
+      box(g, yellow, s * 0.687, 1.204, -1.007, 0.08, 0.911, 0.54, 0.037)
+      box(g, trim, s * 0.704, 1.03, -0.228, 0.073, 1.19, 0.077)
+      box(g, yellow, s * 0.635, 1.264, 1, 0.098, 0.92, 0.117).rotation.x = -0.13
+      box(g, chrome, s * 0.703, 0.874, 0.795, 0.08, 1.366, 0.08)
+      box(g, trim, s * 0.824, 1.22, 0.803, 0.195, 0.168, 0.105, 0.043)
+      cyl(g, light, s * 0.462, 0.647, 1.102, 0.122, 0.062, 20).rotation.x = piHalf
+      box(g, rear, s * 0.573, 0.549, -1.392, 0.129, 0.24, 0.045, 0.018)
+      box(g, 0xff9800, s * 0.573, 0.697, -1.392, 0.13, 0.07, 0.045)
+      box(g, yellow, s * 0.71, 0.665, -0.908, 0.026, 0.065, 0.721)
+      cyl(g, chrome, s * 0.11, 0.386, 1.008, 0.036, 0.52).rotation.x = -0.26
     }
+    box(g, green, 0, 0.489, 1.135, 0.306, 0.115, 0.569, 0.054)
+    cyl(g, trim, 0, 0.868, 0.606, 0.034, 0.787).rotation.z = piHalf
+    const name = document.createElement('canvas')
+    name.width = 512
+    name.height = 80
+    const ink = name.getContext('2d')
+    ink.fillStyle = '#077048'
+    ink.fillRect(0, 0, 512, 80)
+    ink.fillStyle = 'white'
+    ink.font = 'bold 46px sans-serif'
+    ink.textAlign = 'center'
+    ink.fillText('NAMMA   BENGALURU', 256, 57, 478)
+    const livery = new T.CanvasTexture(name)
+    livery.colorSpace = T.SRGBColorSpace
+    mesh(
+      g,
+      new T.PlaneGeometry(1.179, 0.184),
+      new T.MeshBasicMaterial({ map: livery }),
+      0,
+      0.89,
+      -1.42,
+    ).rotation.y = Math.PI
   } else {
     box(g, body, 0, 0.574, 0, 1.884, 0.69, 4.39, 0.214)
     box(g, body, 0, 0.812, 0.105, 1.838, 0.354, 3.91, 0.158)
@@ -339,16 +449,36 @@ export function vehicle(scene, color, auto = false) {
       for (let i = 0; i < 2; i++) box(g, chrome, s * 0.943, 0.843, 0.047 - i * 0.971, 0.022, 0.042, 0.169)
     }
   }
+  const wheels = []
   for (const s of [-1, 1])
     for (const a of [-1, 1]) {
       const x = auto ? (a > 0 ? 0 : 0.587 * s) : 0.875 * s,
-        z = a * (auto ? 0.855 : 1.403),
+        z = a * (auto ? (a > 0 ? 1.11 : 0.914) : 1.403),
         r = auto ? 0.239 : 0.327
       if (auto && a === 1 && s === 1) continue
-      cyl(g, tyre, x, r, z, r, 0.211, 22).rotation.z = Math.PI / 2
-      cyl(g, chrome, x + s * 0.11, r, z, r * 0.65, 0.03, 18).rotation.z = Math.PI / 2
-      cyl(g, trim, x + s * 0.13, r, z, r * 0.48, 0.026, 18).rotation.z = Math.PI / 2
-      for (let k = 0; k < 4; k++) box(g, chrome, x + s * 0.153, r, z, 0.021, 0.028, r).rotation.x = k * 0.785
+      const hub = playable ? group(g, x, r, z) : g
+      const rim = playable ? group(hub) : g
+      const cx = playable ? 0 : x,
+        cy = playable ? 0 : r,
+        cz = playable ? 0 : z
+      cyl(rim, tyre, cx, cy, cz, r, 0.211, 22).rotation.z = Math.PI / 2
+      for (const side of auto && a > 0 ? [-1, 1] : [s]) {
+        cyl(rim, chrome, cx + side * 0.11, cy, cz, r * 0.65, 0.03, 18).rotation.z = Math.PI / 2
+        cyl(rim, trim, cx + side * 0.13, cy, cz, r * 0.48, 0.026, 18).rotation.z = Math.PI / 2
+        for (let k = 0; k < 4; k++)
+          box(rim, chrome, cx + side * 0.153, cy, cz, 0.021, 0.028, r).rotation.x = k * 0.785
+      }
+      if (playable) {
+        batch(rim)
+        wheels.push({ hub, rim, r, front: a > 0 })
+      }
+    }
+  if (playable)
+    g.userData.roll = (travel, steer, dt) => {
+      for (const { hub, rim, r, front } of wheels) {
+        rim.rotation.x += travel / r
+        if (front) hub.rotation.y += (-steer * 0.46 - hub.rotation.y) * Math.min(1, dt * 11)
+      }
     }
   batch(g)
   g.traverse((c) => {

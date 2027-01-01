@@ -1,3 +1,4 @@
+@import '@fontsource/noto-sans-kannada/kannada-500.css';
 @import '@fontsource/anton/latin-400.css';
 @import '@fontsource/barlow-condensed/latin-600.css';
 @import '@fontsource/barlow/latin-500.css';
@@ -481,24 +482,6 @@ p {
   background: linear-gradient(transparent 25%, #060b12cf);
   backdrop-filter: none;
 }
-#panel.talk {
-  width: min(800px, 94vw);
-  display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 22px;
-  border-top: 3px solid var(--gold);
-}
-.portrait {
-  width: 100%;
-  aspect-ratio: 1;
-  background: url(/cast.webp) center/200%;
-  border-radius: 6px;
-}
-.talk p {
-  font-size: 20px;
-  color: white;
-  margin: 10px 0 18px;
-}
 .talk .list button {
   padding: 11px 15px;
 }
@@ -684,5 +667,226 @@ p {
     right: 6vw;
     width: 50px;
     height: 50px;
+  }
+}
+#extras {
+  position: absolute;
+  display: flex;
+  bottom: calc(15vh + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 8px;
+  white-space: nowrap;
+}
+#extras button,
+.indoorsList button {
+  background: #101821e0;
+  border: 1px solid #ffbf4b94;
+  border-radius: 5px;
+  padding: 10px 16px;
+  color: #ffcc64;
+  font-weight: 600;
+}
+#extras button:hover,
+.indoorsList button:hover {
+  background: #3e3120;
+}
+.indoorsList {
+  display: flex;
+  gap: 7px;
+  margin-top: 10px;
+}
+.indoorsList button {
+  flex: 1;
+  padding: 11px 5px;
+  font-size: 14px;
+}
+#selfie {
+  position: absolute;
+  right: 3vw;
+  top: calc(4.5vh + 54px);
+}
+#roomGoal {
+  display: none;
+}
+.indoors #roomGoal {
+  display: grid;
+  gap: 0.3em;
+  position: absolute;
+  top: 4vh;
+  left: 3vw;
+  background: #0c131adb;
+  padding: 14px 20px;
+  border-left: 3px solid var(--gold);
+  font-size: 18px;
+  max-width: 64vw;
+}
+.indoors :is(.goal, #sky, #speed, #map, #marker),
+.filming #hud {
+  display: none;
+}
+#layer.scene {
+  padding-bottom: 3vh;
+  background: linear-gradient(transparent 48%, #03070dc9);
+}
+#panel.talk {
+  width: min(790px, 94vw);
+  padding: 17px 23px 20px;
+  display: block;
+  max-height: 52dvh;
+  border: 1px solid #ffffff38;
+  background: #081018df;
+  backdrop-filter: blur(12px);
+}
+.speaker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+[lang='kn'],
+#repeat {
+  font-family: 'Noto Sans Kannada', sans-serif;
+  font-weight: 500;
+}
+#repeat {
+  font-size: 14px;
+  gap: 8px;
+}
+[lang='kn'] {
+  margin-top: 10px;
+  font-size: clamp(16px, 2.4vh, 21px);
+  line-height: 1.55;
+}
+.talk .list {
+  margin: 7px 0 0;
+  display: flex;
+  gap: 8px;
+}
+.talk .list button {
+  flex: 1;
+  justify-content: center;
+  font-size: 16px;
+}
+.talk p {
+  font-size: 16px;
+  color: #dae2ea;
+  margin: 4px 0 12px;
+}
+#layer:has(.lesson) {
+  background: linear-gradient(90deg, #03070d00, #080d18b8);
+  justify-content: flex-end;
+  padding-right: 4vw;
+  backdrop-filter: none;
+}
+#panel.lesson {
+  width: min(395px, 94vw);
+  padding: 24px;
+}
+.lesson h2 {
+  font-size: 27px;
+  margin: 8px 0;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #selfie {
+    right: 3vw;
+    top: calc(4.5vh + 168px);
+  }
+  #extras {
+    bottom: calc(9vh + 55px);
+    flex-direction: column;
+    gap: 5px;
+  }
+  #extras button {
+    font-size: 13px;
+    padding: 9px 10px;
+  }
+  .indoors #roomGoal {
+    font-size: 14px;
+  }
+  .indoors #selfie {
+    top: calc(4.5vh + 44px);
+  }
+  #panel.talk {
+    padding: 12px 15px;
+    max-height: 55dvh;
+  }
+  .talk .list {
+    flex-direction: column;
+  }
+  .talk .list button {
+    font-size: 14px;
+    padding: 9px;
+  }
+  .talk p {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  #layer:has(.lesson) {
+    align-items: flex-end;
+    padding: 0 3vw 3vh;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #panel.talk {
+    width: 54%;
+    max-height: 90dvh;
+  }
+  #layer.scene {
+    justify-content: flex-end;
+    padding-right: 2vw;
+  }
+  #extras {
+    flex-direction: row;
+  }
+  .talk p {
+    font-size: 13px;
+  }
+  [lang='kn'] {
+    font-size: 14px;
+  }
+}
+
+.seated #hud {
+  display: none;
+}
+.lesson [lang='kn'] {
+  font-size: 15px;
+  color: #ffcf7b;
+}
+.lesson p {
+  margin: 8px 0 15px;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #layer:has(.lesson) {
+    padding: 0 2vw;
+    align-items: center;
+  }
+  #panel.lesson {
+    width: min(420px, 54vw);
+    padding: 14px 16px;
+  }
+  .lesson h2 {
+    font-size: 20px;
+  }
+  .lesson p,
+  .lesson [lang='kn'] {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .lesson .list button {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  #layer.scene {
+    align-items: center;
+  }
+  .talk .list {
+    flex-direction: column;
+  }
+}
+@media (orientation: portrait) {
+  #panel.lesson {
+    max-height: 56dvh;
   }
 }

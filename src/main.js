@@ -1,6 +1,7 @@
 import './style.css'
 import {
   createIcons,
+  UserRound,
   Maximize,
   Minimize,
   Volume2,
@@ -24,9 +25,11 @@ import {
   ArrowRight,
 } from 'lucide'
 import { places, chapters, names, greetings } from './story'
-import { enable, ambience } from './audio'
+import linesKN from './kannada.json'
+import { enable, ambience, say, stopLine } from './audio'
 const $ = (s) => document.querySelector(s),
   icons = {
+    UserRound,
     Maximize,
     Minimize,
     Volume2,
@@ -152,6 +155,8 @@ function show(type, title, html, cls = '') {
   refresh()
 }
 function close() {
+  stopLine()
+  game?.stand()
   dialog = ''
   layer.hidden = true
   parentMenu = ''
@@ -169,7 +174,10 @@ function help() {
     ['Walk or drive', 'W A S D / arrows'],
     ['Sprint on foot', 'Shift'],
     ['Brake in car', 'Space'],
-    ['Horn in car', 'H'],
+    ['Drive nearby auto', 'F'],
+    ['Character view', 'V'],
+    ['Enter office or university', 'B'],
+    ['Horn', 'H'],
     ['Look around', 'Drag'],
     ['Talk / enter or exit car', 'E'],
     ['City map / fast travel', 'M'],
@@ -305,6 +313,8 @@ async function start(m) {
         pause,
         map,
         interact: talk,
+        activity,
+        selfie,
         notify,
         ambience,
         weather,
@@ -348,7 +358,7 @@ function map() {
   show(
     'map',
     'Electronic City',
-    '<div class="mapGrid"><canvas width="680" height="680"></canvas><div><small>Fast travel · select a stop</small><p>Travel with your car to any landmark.</p><div class="list">' +
+    '<div class="mapGrid"><canvas width="680" height="680"></canvas><div><small>Fast travel · select a stop</small><p>Choose a stop or enter a building directly.</p><div class="list">' +
       places
         .map(
           (p, i) =>
@@ -363,9 +373,21 @@ function map() {
             ' m</span></button>',
         )
         .join('') +
-      '</div></div></div>',
+      '</div><div class="indoorsList"><button id="office">Infosys office ↗</button><button id="college">Alliance class ↗</button></div></div></div>',
     'atlas',
   )
+  for (const [id, i] of [
+    ['office', 1],
+    ['college', 5],
+  ]) {
+    $('#' + id).onclick = () => {
+      if (mode === 'free' || slot.index === 6) target = i
+      objective()
+      game.travel(i)
+      game.openRoom(i)
+      close()
+    }
+  }
   game.drawMap($('.atlas canvas'), true)
   document.querySelectorAll('.atlas .list button').forEach(
     (btn, i) =>
@@ -379,6 +401,19 @@ function map() {
   )
 }
 $('#map').onclick = map
+function voiceControl(clip, after) {
+  const replay = () => {
+    if (!prefs.audio) {
+      prefs.audio = true
+      prefs.volume ||= 80
+      enable(true, prefs.volume)
+      sync()
+    }
+    say(clip, after)
+  }
+  $('#repeat').onclick = replay
+  say(clip, after)
+}
 function talk(i) {
   $('#toast').hidden = true
   const story = mode === 'story' && slot.index === i
@@ -399,36 +434,50 @@ function talk(i) {
     objective()
     close()
   }
-  function speak(who, speech, choices) {
+  function speak(who, speech, choices, clip, after) {
+    const atEnd = line >= lines.length && !after
+    const buttons = choices
+      ? choices.map((c) => '<button>' + icon('arrow-right') + c[0] + '</button>').join('')
+      : '<button class="gold">' + (atEnd ? 'Finish' : 'Continue') + icon('chevron-right') + '</button>'
     show(
       'talk',
       '',
-      `<div class="portrait" style="background-position:${(who % 2) * 100}% ${Math.floor(who / 2) * 100}%"></div><div><small>${names[who]} &nbsp; / &nbsp; ${places[i].name}</small><p>${speech}</p><div class="list">${choices ? choices.map((c) => '<button>' + icon('arrow-right') + c[0] + '</button>').join('') : '<button class="gold">' + (line >= lines.length ? 'Finish' : 'Continue') + icon('chevron-right') + '</button>'}</div></div>`,
+      `<div class="filmLine"><div class="speaker"><small>${names[who]} &nbsp; / &nbsp; ${places[i].name}</small><button id="repeat" title="Replay line" aria-label="Replay Kannada line">${icon('volume-2')} ಕನ್ನಡ</button></div><div lang="kn">${linesKN[clip]}</div><p>${speech}</p><div class="list">${buttons}</div></div>`,
       'talk',
     )
-    document.querySelectorAll('.talk button').forEach(
+    game.film(who)
+    document.querySelectorAll('.talk .list button').forEach(
       (b, k) =>
         (b.onclick = () => {
+          if (after) return after()
           if (!choices) return advance()
           delta = choices[k][1]
-          let reply = choices[k][2]
+          let reply = choices[k][2],
+            variant = k
           if (i === 5) {
             ending = 'A fond farewell'
             if (k === 1) {
               ending = slot.trust >= 3 ? 'A second first date' : 'Old friends'
+              variant = slot.trust >= 3 ? 1 : 2
               reply =
                 slot.trust >= 3
                   ? 'Yes. One coffee, no promises. We can start with today.'
                   : 'As friends, I’d like that. Two filter coffees, right?'
             }
           }
-          speak(who, reply)
+          const response = () => speak(who, reply, null, i + 'c' + variant)
+          if (!prefs.audio) return response()
+          speak(0, choices[k][0], null, i + 'b' + k, response)
         }),
     )
+    voiceControl(clip, after)
   }
   function advance() {
     if (line === lines.length) return done()
-    speak(...lines[line++])
+    const [who, speech, choices] = lines[line]
+    const clip = story ? i + 'a' + line : 'g' + i
+    line++
+    speak(who, speech, choices, clip)
   }
   advance()
 }
@@ -443,9 +492,66 @@ window.addEventListener('keydown', (e) => {
     else if (!dialog) map()
   }
   if (e.code === 'KeyR' && mode && game && !dialog) weather()
-  if (dialog === 'talk' && ['KeyE', 'Enter', 'Space', 'Digit1', 'Digit2'].includes(e.code)) {
+  if (
+    (dialog === 'talk' || dialog === 'lesson') &&
+    ['KeyE', 'Enter', 'Space', 'Digit1', 'Digit2'].includes(e.code)
+  ) {
     e.preventDefault()
     e.stopImmediatePropagation()
-    document.querySelectorAll('.talk button')[e.code === 'Digit2' ? 1 : 0]?.click()
+    document.querySelectorAll('#panel .list button')[e.code === 'Digit2' ? 1 : 0]?.click()
   }
 })
+
+function selfie() {
+  show(
+    'talk',
+    '',
+    '<div class="filmLine"><small>Character view</small><div class="list"><button class="gold">Return to the city</button></div></div>',
+    'talk',
+  )
+  game.film(0, true)
+  $('.talk button').onclick = close
+}
+function activity(place) {
+  let q = 0,
+    score = 0
+  const key = 'completed-' + place.index
+  function view(answer) {
+    const [question, options, right, explanation] = place.questions[q]
+    const feedback = answer !== undefined
+    const last = q === place.questions.length - 1
+    if (feedback && right === answer) score++
+    const label = feedback
+      ? right === answer
+        ? 'Correct'
+        : 'Review'
+      : 'Question ' + (q + 1) + ' / ' + place.questions.length
+    const buttons = feedback
+      ? '<button class="gold">' + (last ? 'Finish · ' + score + ' / 3' : 'Next') + '</button>'
+      : options.map((o) => '<button>' + o + '</button>').join('')
+    const clip = 't' + place.index + (feedback ? 'r' : 'q') + q
+    show(
+      'lesson',
+      '',
+      `<div class="speaker"><small>${place.name} &nbsp; / &nbsp; ${label}</small><button id="repeat" aria-label="Replay Kannada explanation">${icon('volume-2')} ಕನ್ನಡ</button></div><h2>${place.task}</h2><div lang="kn">${linesKN[clip]}</div><p>${feedback ? explanation : question}</p><div class="list">${buttons}</div>`,
+      'lesson',
+    )
+    voiceControl(clip)
+    document.querySelectorAll('.lesson .list button').forEach(
+      (btn, j) =>
+        (btn.onclick = () => {
+          if (!feedback) return view(j)
+          if (!last) {
+            q++
+            view()
+            return
+          }
+          save(key, Math.max(score, load(key, 0)))
+          $('#roomTask').textContent = place.task + ' · Best score ' + load(key, score) + ' / 3'
+          close()
+          notify((place.office ? 'Shift complete' : 'Class complete') + ' · ' + score + ' / 3')
+        }),
+    )
+  }
+  view()
+}

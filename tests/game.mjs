@@ -1,6 +1,12 @@
+import { readFile, stat } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { places, chapters } from '../src/story.js'
+const script = JSON.parse(await readFile('src/kannada.json', 'utf8'))
+assert.equal(Object.keys(script).length, 65)
+for (const clip of Object.keys(script)) {
+  assert.ok((await stat('public/kn' + clip + '.mp3')).size > 3000)
+}
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
@@ -11,13 +17,30 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (msg) => {
-    if (msg.type() === 'error' || msg.text().includes('Audio unavailable')) errors.push(msg.text())
+    if (msg.type() === 'error' || /(Audio|Dialogue) unavailable/.test(msg.text())) errors.push(msg.text())
   })
   await page.addInitScript(() => {
-    window.playback = { loops: 0, effects: 0, decoded: 0 }
+    window.playback = { loops: 0, effects: 0, decoded: 0, speaking: 0, measured: false }
+    const sample = AnalyserNode.prototype.getFloatTimeDomainData
+    AnalyserNode.prototype.getFloatTimeDomainData = function (samples) {
+      sample.call(this, samples)
+      if (this.fftSize === 512 && samples.some((v) => Math.abs(v) > 0.01)) window.playback.measured = true
+    }
+    const stop = AudioBufferSourceNode.prototype.stop
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      if (this.onended === null && this.isLine) window.playback.speaking--
+      return stop.apply(this, args)
+    }
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       window.playback[this.loop ? 'loops' : 'effects']++
+      if (this.onended) {
+        this.isLine = true
+        window.playback.speaking++
+        this.addEventListener('ended', () => {
+          if (this.onended) window.playback.speaking--
+        })
+      }
       return start.apply(this, args)
     }
     const decode = AudioContext.prototype.decodeAudioData
@@ -49,7 +72,7 @@ try {
   await page.locator('#hud').waitFor({ state: 'visible' })
   await page.waitForFunction(() => document.querySelector('#action').innerText.includes('CAR'))
   await page.waitForFunction(() => {
-    if (window.playback.decoded !== 15 || window.playback.loops !== 7 || !window.meter) return false
+    if (window.playback.decoded !== 16 || window.playback.loops !== 8 || !window.meter) return false
     const data = new Float32Array(2048)
     window.meter.getFloatTimeDomainData(data)
     return data.some((value) => Math.abs(value) > 0.001)
@@ -57,7 +80,7 @@ try {
   await press('e')
   await press('h')
   assert.ok(await page.evaluate(() => window.playback.effects >= 2))
-  console.log('15 effects decoded, stereo mix, door and horn passed')
+  console.log('16 effects decoded, stereo mix, door and horn passed')
   await page.keyboard.down('w')
   await page.waitForFunction(() => parseInt(document.querySelector('#speed').textContent) > 3)
   await page.keyboard.up('w')
@@ -72,10 +95,23 @@ try {
       .nth(i)
       .evaluate((el) => el.click())
     await press('e')
+    if (i === 0) {
+      await page.waitForFunction(() => window.playback.measured)
+      assert.equal(await page.locator('[lang=kn]').textContent(), script['0a0'])
+      const before = await page.evaluate(() => window.playback.effects)
+      await click('#repeat')
+      await page.waitForFunction((n) => window.playback.effects > n, before)
+      assert.equal(await page.evaluate(() => window.playback.speaking), 1)
+      console.log('Kannada speech, lip sync signal and replay passed')
+    }
     assert.ok((await page.locator('.talk small').textContent()).includes(places[i].name))
     for (let line = 1; line < chapters[i][2].length; line++) await press('e')
     await press(i === 5 ? '2' : '1')
+    if (i === 0)
+      await page.waitForFunction(() => document.querySelector('.talk .list button')?.textContent === 'Finish')
+    if ((await page.locator('.talk .list button').textContent()) === 'Continue') await press('e')
     await press('e')
+    assert.equal(await page.evaluate(() => window.playback.speaking), 0)
     const slot = await page.evaluate(() => JSON.parse(localStorage['drive-story']))
     assert.equal(slot.index, i + 1)
     if (i === 5) assert.equal(slot.end, 'A second first date')
@@ -85,8 +121,47 @@ try {
   await click('#return')
   await click('#free')
   assert.equal(await page.locator('.goal small').textContent(), 'Free roam')
-  assert.deepEqual(errors, [])
   console.log('Free roam passed')
+  await press('v')
+  assert.ok(await page.locator('body.filming').count())
+  await press('Escape')
+  await press('f')
+  await page.waitForFunction(() => /exit auto/i.test(document.querySelector('#action').innerText))
+  await page.keyboard.down('w')
+  await page.waitForFunction(
+    () =>
+      /auto/i.test(document.querySelector('#speed').textContent) &&
+      +document.querySelector('#speed').textContent.match(/[0-9]+/)[0] > 4,
+  )
+  await page.keyboard.up('w')
+  await press('e')
+  console.log('3D character view and auto driving passed')
+  for (const [id, index, answers] of [
+    ['office', 1, [0, 1, 0]],
+    ['college', 5, [1, 0, 0]],
+  ]) {
+    await press('m')
+    await click('#' + id)
+    await page.locator('#roomGoal').waitFor({ state: 'visible' })
+    await press('e')
+    await page.waitForFunction(() => window.playback.speaking === 1)
+    assert.equal(await page.locator('.lesson [lang=kn]').textContent(), script['t' + index + 'q0'])
+    for (const answer of answers) {
+      await page
+        .locator('.lesson .list button')
+        .nth(answer)
+        .evaluate((el) => el.click())
+      await click('.lesson .list button')
+    }
+    assert.equal(await page.evaluate((i) => localStorage.getItem('completed-' + i), index), '3')
+    await press('b')
+    await page.locator('#roomGoal').waitFor({ state: 'hidden' })
+    await press('b')
+    await page.locator('#roomGoal').waitFor({ state: 'visible' })
+    await press('b')
+    console.log(id, 'questions, best score, exit and re-entry passed')
+  }
+  assert.deepEqual(errors, [])
 } finally {
   await browser.close()
 }

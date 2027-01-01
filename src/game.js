@@ -1,3 +1,5 @@
+import { conversation } from './conversation'
+import { room, activities } from './interiors'
 import { play, footfall } from './audio'
 import * as T from 'three'
 import { buildCity, roads, clamp } from './city'
@@ -67,7 +69,20 @@ export async function createGame(prefs, ui) {
   scene.add(ambient, sun, sun.target)
   const city = buildCity(scene, { wall, asphalt })
   const player = human(scene, cast),
-    car = vehicle(scene, 0x98a9b9)
+    sedan = vehicle(scene, 0x98a9b9, false, true),
+    auto = vehicle(scene, 0x007041, true, true)
+  const shot = conversation(renderer, cast)
+  let car = sedan,
+    inside = null,
+    sitting = false,
+    outside = null
+  const interiors = {}
+  const driver = human(auto, cast)
+  driver.position.set(0, 0.116, 0.12)
+  driver.scale.setScalar(0.86)
+  driver.userData.pose(0, 0, 0, false, 0, true, true)
+  driver.visible = false
+  auto.add(shade(2.14, 3.46))
   const castMembers = places.map((p, i) => {
     const npc = human(scene, cast, p.person)
     npc.position.set(p.x, 0.16, p.z)
@@ -119,6 +134,7 @@ export async function createGame(prefs, ui) {
             color: m.color,
             emissiveMap: m.emissiveMap,
             emissive: m.emissive,
+            vertexColors: m.vertexColors,
           }),
         )
       a.material = cache.get(m)
@@ -130,7 +146,7 @@ export async function createGame(prefs, ui) {
   const shadow = shade(1.14, 0.88),
     carShadow = shade(3, 6)
   for (const a of [player, ...castMembers, ...walkers.map((p) => p.obj)]) a.add(shadow.clone())
-  for (const a of [car, ...traffic.map((p) => p.obj)]) a.add(carShadow.clone())
+  for (const a of [sedan, ...traffic.map((p) => p.obj)]) a.add(carShadow.clone())
 
   const drops = new Float32Array(1800 * 6)
   const rainGeo = new T.BufferGeometry(),
@@ -165,13 +181,13 @@ export async function createGame(prefs, ui) {
     lastMap = -1
   const keys = new Set()
   const focus = () => (driving ? car : player)
-  const distance = (p) => Math.round(range(focus().position, p))
+  const distance = (p) => Math.round(range(inside ? outside.position : focus().position, p))
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
       Math.min(
-        software ? Math.min(0.65, 740 / innerWidth) : [0.72, 1, 1.65][prefs.quality],
+        software ? Math.min(0.92, 920 / innerWidth) : [0.72, 1, 1.65][prefs.quality],
         devicePixelRatio,
       ),
     )
@@ -188,11 +204,12 @@ export async function createGame(prefs, ui) {
   }
   function pause(flag) {
     frozen = flag
+    if (!flag) shot.stop()
     keys.clear()
     joyX = joyY = 0
     drag = stick = null
     $('#stick b').style.transform = ''
-    if (flag) ui.ambience(wet * 0.25, null)
+    if (flag) ui.ambience(inside ? 0.012 : wet * 0.25, null)
   }
   function setTarget(i) {
     const prev = target
@@ -202,6 +219,9 @@ export async function createGame(prefs, ui) {
     castMembers.forEach((o, n) => (o.visible = places[n].person !== 1 || n === nearest))
   }
   function travel(i, start = false) {
+    if (inside) leaveRoom()
+    driver.visible = false
+    car = sedan
     const p = places[i],
       xAxis = direction(p) === 'x'
     driving = false
@@ -231,12 +251,73 @@ export async function createGame(prefs, ui) {
     car.rotation.y = xAxis ? -pi / 2 : pi
     if (xAxis) car.position.z = p.z + axisDist(p.z) - Math.sign(axisDist(p.z)) * 7
     else car.position.x = p.x + axisDist(p.x) - Math.sign(axisDist(p.x)) * 7
+    auto.position.copy(sedan.position)
+    // Park back to back, both pointing towards clear road.
+    auto.rotation.y = car.rotation.y + pi
+    if (xAxis) auto.position.x += 5.6
+    else auto.position.z += 5.6
+    auto.rotation.z = 0
     $('#speed').textContent = ''
     updateCamera()
     lastMap = -1
     hud()
   }
+  function openRoom(i) {
+    if (!activities[i] || driving || inside) return
+    outside = { position: player.position.clone(), yaw, tilt, angle: player.rotation.y }
+    inside = interiors[i] ??= room(i, cast, wall[0])
+    inside.scene.add(player)
+    player.position.set(0, 0, 4.96)
+    player.rotation.y = pi
+    stride = pace = 0
+    yaw = 0
+    tilt = 0.19
+    player.userData.pose(time, 0, 0, false)
+    ui.ambience(0.035, null)
+    document.body.classList.add('indoors')
+    $('#roomTitle').textContent = inside.name + '  /  ' + inside.zone
+    $('#roomTask').textContent = inside.task + ' · Take the gold seat'
+    hud()
+  }
+  function stand() {
+    if (!sitting) return
+    sitting = false
+    document.body.classList.remove('seated')
+    player.position.set(0, 0, 4.46)
+    player.rotation.y = pi
+    yaw = 0
+    tilt = 0.18
+    player.userData.pose(time, 0, 0, false)
+  }
+  function leaveRoom() {
+    if (!inside) return
+    stand()
+    scene.add(player)
+    player.position.copy(outside.position)
+    player.rotation.y = outside.angle
+    yaw = outside.yaw
+    tilt = outside.tilt
+    inside = null
+    outside = null
+    document.body.classList.remove('indoors')
+    hud()
+  }
+  function sit() {
+    if (!inside || sitting) return
+    sitting = true
+    document.body.classList.add('seated')
+    player.position.set(0, 0.02, 3.07)
+    player.rotation.y = pi
+    player.userData.pose(time, 0, 0, false, 0, true)
+    ui.activity(inside)
+  }
   function blocked(p, r) {
+    if (inside)
+      return (
+        Math.abs(p.x) > 6.48 - r ||
+        Math.abs(p.z) > 7.67 - r ||
+        inside.blocks.some((b) => Math.abs(p.x - b.x) < b.w + r && Math.abs(p.z - b.z) < b.d + r)
+      )
     return (
       Math.max(Math.abs(p.x), Math.abs(p.z)) > 214 ||
       city.barriers.some((b) => Math.abs(p.x - b.x) < b.w + r && Math.abs(p.z - b.z) < b.d + r)
@@ -263,8 +344,10 @@ export async function createGame(prefs, ui) {
       yaw = pi - car.rotation.y
       tilt = 0.235
     }
-    play('door', 0.66, driving ? 0.95 : 1.03)
+    if (driving) car.rotation.z = 0
+    if (car === sedan) play('door', 0.66, driving ? 0.95 : 1.03)
     driving = !driving
+    driver.visible = car === auto && driving
     player.visible = !driving
     if (!driving) {
       tilt = 0.18
@@ -278,6 +361,20 @@ export async function createGame(prefs, ui) {
       if (action) action()
     }
   }
+  function take(v) {
+    if (frozen || driving || inside || range(v.position, player.position) > 8) return
+    car = v
+    enterExit()
+  }
+  const doorNear = () => [1, 5].find((i) => range(places[i], player.position) < 10)
+  function door() {
+    if (frozen) return
+    if (inside) leaveRoom()
+    else openRoom(doorNear())
+  }
+  $('#door').onclick = door
+  $('#auto').onclick = () => take(auto)
+  $('#selfie').onclick = () => ui.selfie()
   $('#action').onclick = interact
   $('#horn').onclick = () => {
     if (driving && !frozen) play('horn', 0.42)
@@ -288,6 +385,9 @@ export async function createGame(prefs, ui) {
       e.preventDefault()
     keys.add(e.code)
     if (e.code === 'KeyE') interact()
+    if (e.code === 'KeyF') take(auto)
+    if (e.code === 'KeyB') door()
+    if (e.code === 'KeyV') ui.selfie()
     if (e.code === 'KeyH' && driving) play('horn', 0.42)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -339,31 +439,43 @@ export async function createGame(prefs, ui) {
       r = clamp(key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + joyX, -1, 1)
     if (driving) {
       const brake = key('Space', 'Boost')
-      speed = clamp(speed + dt * f * (speed * f < 0 ? 19 : 9.4), -9, 26)
+      const rick = car === auto
+      speed = clamp(speed + dt * f * (speed * f < 0 ? 19 : rick ? 6.7 : 9.4), rick ? -5 : -9, rick ? 16 : 26)
+      if (rick) {
+        driver.userData.pose(time, 0, 0, false, 0, true, true)
+        car.rotation.z += (-r * speed * 0.0025 - car.rotation.z) * Math.min(dt * 8, 1)
+        car.position.y = 0.022 + Math.sin(time * 34) * 0.003
+      }
       if (!f || brake) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - dt * (brake ? 28 : 4))
       const p = car.position,
-        turn = (r * 1.88 * dt * clamp(speed / 3, -1, 1)) / (1 + Math.abs(speed) * 0.018)
+        turn = (r * (rick ? 2.38 : 1.88) * dt * clamp(speed / 3, -1, 1)) / (1 + Math.abs(speed) * 0.018)
       car.rotation.y -= turn
       const vec = new T.Vector3(sin(car.rotation.y), 0, cos(car.rotation.y))
       const next = p.clone().addScaledVector(vec, speed * dt)
       if (
-        [-1.26, 0, 1.26].some((d) => blocked(next.clone().addScaledVector(vec, d), 0.98)) ||
+        (rick ? [-0.78, 0, 0.78] : [-1.26, 0, 1.26]).some((d) =>
+          blocked(next.clone().addScaledVector(vec, d), rick ? 0.68 : 0.98),
+        ) ||
+        range(next, (rick ? sedan : auto).position) < 2.88 ||
         pavement(next) ||
         traffic.some(
           (t) => range(t.obj.position, next) < 2.8 && range(t.obj.position, p) > range(t.obj.position, next),
         )
       ) {
         speed *= -0.19
-      } else p.copy(next)
+      } else {
+        p.copy(next)
+        car.userData.roll(speed * dt, r, dt)
+      }
       if (!drag && (time - lookTime > 1.35 || r)) yaw += delta(yaw, pi - car.rotation.y) * Math.min(1, dt * 6)
-      $('#speed').textContent = Math.round(Math.abs(speed) * 3.6) + ' km/h'
+      $('#speed').textContent = (rick ? 'Auto · ' : '') + Math.round(Math.abs(speed) * 3.6) + ' km/h'
     } else {
       $('#speed').textContent = ''
       const l = Math.hypot(f, r),
         run = key('ShiftLeft', 'ShiftRight', 'Boost'),
         p = player.position
       const amount = Math.min(1, l),
-        step = ((run ? 6.5 : 3.05) * dt) / Math.max(l, 1)
+        step = ((run ? 5.3 : 2.05) * dt) / Math.max(l, 1)
       const dx = (r * cos(yaw) + f * sin(yaw)) * step,
         dz = (r * sin(yaw) - f * cos(yaw)) * step
       const oldX = p.x,
@@ -372,12 +484,14 @@ export async function createGame(prefs, ui) {
         player.rotation.y += delta(player.rotation.y, Math.atan2(dx, dz)) * Math.min(1, 13 * dt)
         const hit = (q) =>
           blocked(q, 0.255) ||
-          range(q, car.position) < 1.56 ||
-          castMembers.some((n) => n.visible && range(q, n.position) < 0.6)
+          (!inside &&
+            (range(q, sedan.position) < 1.68 ||
+              range(q, auto.position) < 1.12 ||
+              castMembers.some((n) => n.visible && range(q, n.position) < 0.6)))
         if (!hit({ x: p.x + dx, z: p.z })) p.x += dx
         if (!hit({ x: p.x, z: p.z + dz })) p.z += dz
       }
-      p.y = pavement(p) ? 0.16 : 0.025
+      p.y = inside ? 0 : pavement(p) ? 0.16 : 0.025
       pace += (amount - pace) * Math.min(1, dt * 15)
       const prevStep = Math.floor(stride / pi)
       stride += dt * pace * (run ? 12 : 8)
@@ -387,17 +501,17 @@ export async function createGame(prefs, ui) {
   }
   function updateCamera() {
     const p = focus().position.clone()
-    p.y += driving ? 1.48 : 1.14
+    p.y += driving ? 1.48 : inside ? 1.26 : 1.14
     if (!driving) {
-      p.x += 0.58 * cos(yaw)
-      p.z += 0.58 * sin(yaw)
+      p.x += (innerWidth / innerHeight < 0.7 ? 0.29 : 0.58) * cos(yaw)
+      p.z += (innerWidth / innerHeight < 0.7 ? 0.29 : 0.58) * sin(yaw)
     }
-    const d = driving ? 7.65 : window.innerWidth < 600 ? 3.85 : 3.47
+    const d = driving ? (car === auto ? 5.4 : 7.65) : inside ? 2.58 : window.innerWidth < 600 ? 3.42 : 2.94
     const ray = new T.Vector3(-sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt))
     let len = d
     for (let i = 0.5; i <= d; i += 0.17) {
       const q = p.clone().addScaledVector(ray, i)
-      if (blocked(q, 0.13)) {
+      if (inside ? Math.abs(q.x) > 7.25 || Math.abs(q.z) > 7.6 : blocked(q, 0.13)) {
         len = i - 0.16
         break
       }
@@ -448,6 +562,7 @@ export async function createGame(prefs, ui) {
       $('#sky').textContent = skyText = txt
     }
     ui.ambience(wet, driving ? speed : null, {
+      auto: car === auto,
       accelerating: driving && (key('KeyW', 'ArrowUp') || joyY > 0.1),
       listener: focus().position,
       train: city.train.position,
@@ -467,7 +582,9 @@ export async function createGame(prefs, ui) {
       const q = t.onX ? { x: next, z: lane } : { x: lane, z: next }
       if (
         walk ||
-        [car.position, pos].every((p) => range(p, q) > 3.32 || range(p, q) >= range(p, t.obj.position))
+        [sedan.position, auto.position, pos].every(
+          (p) => range(p, q) > 3.32 || range(p, q) >= range(p, t.obj.position),
+        )
       )
         t.s = next
       t.obj.position.set(t.onX ? t.s : lane, walk && pavement(q) ? 0.16 : 0.025, t.onX ? lane : t.s)
@@ -484,12 +601,52 @@ export async function createGame(prefs, ui) {
   function hud() {
     const p = focus().position,
       el = $('#action')
+    if (inside) {
+      $('#auto').hidden = $('#horn').hidden = $('#selfie').hidden = true
+      const desk = range(inside.desk, p) < 2.35
+      $('#door').hidden = !desk
+      if ($('#door').textContent !== 'B · Exit') $('#door').textContent = 'B · Exit'
+      $('#marker').hidden = true
+      el.hidden = false
+      action = desk ? sit : leaveRoom
+      const prompt = 'E · ' + (desk ? inside.verb : 'Exit building')
+      if (el.textContent !== prompt) el.textContent = prompt
+      return
+    }
+    $('#selfie').hidden = driving
+    const nearbyDoor = doorNear()
+    $('#door').hidden = driving || nearbyDoor === undefined
+    if (nearbyDoor) {
+      const text = 'B · Enter ' + activities[nearbyDoor].name
+      if ($('#door').textContent !== text) $('#door').textContent = text
+    }
+    const autoNear = range(p, auto.position) < 8
+    const carNear = range(p, sedan.position) < 6.8
     const i = castMembers.findIndex((n) => n.visible && range(n.position, p) < 3.65)
     const nearby = !driving && i >= 0
-    action = nearby ? () => ui.interact(i) : driving || range(p, car.position) <= 6.8 ? enterExit : null
+    const useAuto = autoNear && (!carNear || range(p, auto.position) < range(p, sedan.position))
+    action = driving
+      ? enterExit
+      : nearby
+        ? () => ui.interact(i)
+        : useAuto
+          ? () => take(auto)
+          : carNear
+            ? () => take(sedan)
+            : null
+    $('#auto').hidden = driving || !autoNear || (!nearby && useAuto)
     el.hidden = !action
     const text =
-      'E  ·  ' + (nearby ? 'Talk to ' + names[places[i].person] : driving ? 'Exit car' : 'Enter car')
+      'E  ·  ' +
+      (nearby
+        ? 'Talk to ' + names[places[i].person]
+        : driving
+          ? car === auto
+            ? 'Exit auto'
+            : 'Exit car'
+          : useAuto
+            ? 'Drive auto'
+            : 'Enter car')
     if (el.textContent !== text) el.textContent = text
     $('#horn').hidden = !driving
     const hints = driving
@@ -517,7 +674,7 @@ export async function createGame(prefs, ui) {
   function drawMap(c, full = false) {
     const ctx = c.getContext('2d'),
       w = c.width,
-      p = focus().position,
+      p = inside ? outside.position : focus().position,
       scale = full ? w / 464 : w / 143
     ctx.fillStyle = '#172026'
     ctx.fillRect(0, 0, w, w)
@@ -558,7 +715,8 @@ export async function createGame(prefs, ui) {
       ctx.fillText(i + 1, t.x, t.z)
     })
     if (!driving) {
-      dot(car.position.x, car.position.z, full ? 4 : 2.9, '#59dff9')
+      dot(sedan.position.x, sedan.position.z, full ? 4 : 2.9, '#59dff9')
+      dot(auto.position.x, auto.position.z, full ? 4 : 2.9, '#5eed83')
     }
     ctx.translate(p.x, p.z)
     ctx.rotate(yaw)
@@ -585,8 +743,27 @@ export async function createGame(prefs, ui) {
   renderer.setAnimationLoop((now) => {
     const dt = clamp((now - last) / 1000, 0, 0.1)
     last = now
-    if (frozen) return
+    if (shot.active) {
+      shot.frame(now * 0.001)
+      return
+    }
+    if (frozen && !sitting) return
     time += dt
+    if (inside) {
+      if (sitting) {
+        player.userData.pose(time, 0, 0, false, 0, true)
+        camera.position.set(1.37, 1.53, 1.74)
+        if (camera.aspect >= 1.16) camera.lookAt(-0.38, 1.075, 2.68)
+        else camera.lookAt(0, 0.82, 3.06)
+      } else {
+        move(dt)
+        updateCamera()
+        hud()
+      }
+      inside.actors.forEach((n, i) => n.userData.pose(time + i, 0, 0, false, 0, true))
+      renderer.render(inside.scene, camera)
+      return
+    }
     move(dt)
     simulate(dt)
     updateCamera()
@@ -594,5 +771,15 @@ export async function createGame(prefs, ui) {
     hud()
     renderer.render(scene, camera)
   })
-  return { pause, configure, travel, drawMap, distance, setTarget }
+  return {
+    pause,
+    configure,
+    travel,
+    drawMap,
+    distance,
+    setTarget,
+    stand,
+    openRoom,
+    film: (id, self = false) => shot.start(id, inside?.scene || scene, camera, self),
+  }
 }

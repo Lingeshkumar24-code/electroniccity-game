@@ -7,7 +7,7 @@ let ctx,
   lastHorn = -1
 const buffers = new Map(),
   loops = new Map()
-const beds = ['rain', 'motor', 'city', 'rail', 'tires']
+const beds = ['rain', 'motor', 'city', 'rail', 'tires', 'rick']
 const shots = ['door', 'horn', 'weights', 'thunder', ...Array.from({ length: 6 }, (_, i) => 'walk' + i)]
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 
@@ -96,7 +96,8 @@ export function ambience(wet, speed, world) {
   // Drop revs as the automatic transmission shifts, and distinguish coasting.
   const gear = v < 8 ? 0 : v < 16 ? 1 : 2
   const rpm = 0.63 + v * 0.066 - gear * 0.32 + (world?.accelerating ? 0.14 : 0)
-  mix('motor', inside ? 0.45 + v * 0.009 : 0, rpm)
+  mix('rick', inside && world?.auto ? 0.84 : 0, 0.91 + v * 0.046)
+  mix('motor', inside && !world?.auto ? 0.45 + v * 0.009 : 0, rpm)
   mix('tires', (v / 26) * (0.29 + 0.34 * wet), 0.65 + v * 0.031)
   if (!world) {
     for (const name of ['rail', 'passing', 'traffic']) mix(name, 0)
@@ -138,4 +139,61 @@ export function ambience(wet, speed, world) {
     play('weights', 0.46 * cabin * (1 - gym.dist / 14), 0.92 + Math.random() * 0.15, gym.pan)
     lastWeight = time + Math.random() * 5
   }
+}
+
+// Dialogue is streamed one line at a time, with cancellation for rapid input.
+let activeSpeech,
+  serial = 0,
+  envelope,
+  levelNow = 0
+const samples = new Float32Array(512)
+export function stopLine() {
+  serial++
+  if (activeSpeech) {
+    activeSpeech.onended = null
+    activeSpeech.stop()
+    activeSpeech = null
+  }
+  levelNow = 0
+}
+export async function say(id, complete) {
+  stopLine()
+  const ticket = serial
+  if (!on || !ctx) {
+    complete?.()
+    return
+  }
+  const name = 'kn' + id
+  try {
+    if (!buffers.has(name)) await load(name)
+    if (ticket !== serial) return
+    const src = ctx.createBufferSource()
+    src.buffer = buffers.get(name)
+    if (!envelope) {
+      envelope = ctx.createAnalyser()
+      envelope.fftSize = 512
+      envelope.connect(master)
+    }
+    src.connect(envelope)
+    src.onended = () => {
+      if (ticket === serial) {
+        activeSpeech = null
+        complete?.()
+      }
+    }
+    activeSpeech = src
+    src.start()
+  } catch (err) {
+    console.warn('Dialogue unavailable', id, err)
+    if (ticket === serial) complete?.()
+  }
+}
+export function mouth() {
+  if (!activeSpeech) return 0
+  envelope.getFloatTimeDomainData(samples)
+  let sum = 0
+  for (const s of samples) sum += s * s
+  const desired = Math.min(1, Math.sqrt(sum / samples.length) * 4.6)
+  levelNow += (desired - levelNow) * (desired > levelNow ? 0.82 : 0.42)
+  return levelNow
 }

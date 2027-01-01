@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { box, mesh, cyl, paint, group, batch } from './models'
 import { places } from './story'
@@ -132,6 +133,20 @@ export function buildCity(scene, assets) {
   const palm = palms(),
     lamp = paint(0xffdf9d, false),
     red = paint(0xf53018, false)
+  // Bake pools of light into one transparent mesh per block.
+  const glow = new T.MeshBasicMaterial({
+    map: texture(128, 128, (c) => {
+      const ramp = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+      ramp.addColorStop(0, '#ffd3833b')
+      ramp.addColorStop(0.46, '#ffb75819')
+      ramp.addColorStop(1, '#ffb75800')
+      c.fillStyle = ramp
+      c.fillRect(0, 0, 128, 128)
+    }),
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  })
   const paving = texture(512, 512, (c) => {
     c.fillStyle = '#6b6764'
     c.fillRect(0, 0, 512, 512)
@@ -180,6 +195,7 @@ export function buildCity(scene, assets) {
         z = j * 104 + 52
       const g = group(scene)
       blocks.push(g)
+      const lights = []
       box(g, pavement, x, 0.067, z, 86, 0.17, 86)
       for (const a of [-1, 1])
         for (const b of [-1, 1]) {
@@ -226,6 +242,15 @@ export function buildCity(scene, assets) {
           for (const axis of [0, 1]) {
             const px = x + (axis ? k : s * 42.3),
               pz = z + (axis ? s * 42.3 : k)
+            for (const height of [0.024, 0.174]) {
+              const lx = px + (axis ? 0 : (height < 0.1 ? 3.2 : -0.92) * s),
+                lz = pz + (axis ? (height < 0.1 ? 3.2 : -0.92) * s : 0)
+              lights.push(
+                new T.PlaneGeometry(axis ? 9 : 6, axis ? 6 : 9)
+                  .rotateX(-Math.PI / 2)
+                  .translate(lx, height, lz),
+              )
+            }
             cyl(g, steel, px, 3.485, pz, 0.091, 7, 8, 0.065)
             box(
               g,
@@ -251,6 +276,7 @@ export function buildCity(scene, assets) {
         }
       }
       batch(g)
+      mesh(g, mergeGeometries(lights), glow)
     }
   const markings = group(scene)
   for (const r of roads) {
@@ -332,7 +358,8 @@ export function buildCity(scene, assets) {
     box(features, steel, 36, 0.63 + (i * 27) / 13, -44, w, 0.095, w)
   }
   box(features, 0x263849, 18.6, 1.36, -44, 0.72, 2.72, 15)
-  label(features, 18.22, 1.55, -44, 9.2, 1.95, 'Infosys', '#203849', 'white', -Math.PI / 2)
+  for (const z of [-49.2, -38.8])
+    label(features, 18.22, 1.55, z, 4, 1.23, 'Infosys', '#203849', 'white', -Math.PI / 2)
   for (const [i, x, z, w, d, h, style] of [
     [2, -45, -71, 37, 29, 5, 2],
     [3, -71, -40, 31, 28, 13, 0],
@@ -366,6 +393,32 @@ export function buildCity(scene, assets) {
       for (let t = -14; t < 16; t += 3)
         box(features, paint(0xf04fff, false), X - 0.2, 2.4, z + t, 0.2, 4.5, 0.12)
   }
+  // A shaded entrance with a glazed vestibule, pull handles and a lit canopy.
+  function entrance(x, z, angle, caption, accent) {
+    const g = group(features, x, 0, z)
+    g.rotation.y = angle
+    box(g, steel, 0, 1.84, -0.062, 5.7, 3.4, 0.216)
+    box(g, walls[0], 0, 1.8, 0.067, 5.54, 3.2, 0.045)
+    for (const side of [-1, 1]) {
+      box(g, black, side * 1.21, 1.74, 0.131, 0.099, 3.19, 0.085)
+      box(g, white, side * 1.29, 1.74, 0.164, 0.049, 3.19, 0.05)
+      box(g, steel, side * 2.79, 1.84, 0.28, 0.17, 3.39, 0.52)
+      box(g, lamp, side * 2.79, 2.29, 0.55, 0.062, 1.06, 0.03)
+      box(g, steel, side * 0.082, 1.52, 0.184, 0.047, 1.11, 0.085)
+      box(g, white, side * 0.082, 1.52, 0.236, 0.033, 1.09, 0.015)
+      for (const y of [1.24, 1.3]) box(g, white, side * 0.649, y, 0.118, 1.02, 0.032, 0.021)
+    }
+    box(g, steel, 0, 1.68, 0.119, 0.044, 3.11, 0.05)
+    box(g, steel, 0, 3.51, 0.84, 6.28, 0.21, 2.33)
+    box(g, lamp, 0, 3.365, 1.91, 5.97, 0.035, 0.06)
+    box(g, black, 0, 0.165, 0.578, 2.66, 0.024, 0.98)
+    label(g, 0, 3.57, 2.02, 4.1, 0.63, caption, accent)
+    batch(g)
+  }
+  entrance(18.05, -44, -Math.PI / 2, 'Infosys    /    Engineering', '#104369')
+  entrance(52, 84.44, 0, 'Alliance    /    Design Studio', '#7e3124')
+  obstacle(18.1, -44, 1.01, 15)
+  obstacle(52, 84.45, 5.67, 0.44)
   // Street-facing gym, club terrace and produce stalls.
   for (const z of [-47, -44, -36, -33]) {
     box(features, black, -88, 0.249, z, 3.28, 0.17, 2.63)
@@ -400,7 +453,7 @@ export function buildCity(scene, assets) {
   batch(features)
   for (const g of [...blocks, rail, features]) {
     g.traverse((a) => {
-      if (a.isMesh) {
+      if (a.isMesh && a.material !== glow) {
         a.castShadow = true
         a.receiveShadow = true
       }
