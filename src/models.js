@@ -110,10 +110,16 @@ function fabric() {
   return a
 }
 const jersey = fabric()
+function joint(parent, x, y, z) {
+  const node = new T.Bone()
+  node.position.set(x, y, z)
+  parent.add(node)
+  return node
+}
 export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   const root = group(scene),
     female = id % 2,
-    body = group(root, 0, 0.927, 0),
+    body = joint(root, 0, 0.927, 0),
     arms = [],
     legs = [],
     knees = [],
@@ -122,7 +128,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   const skin = female ? 0xb46a48 : 0xa55c39,
     hair = 0x161216,
     cloth = shirtColor || [0x63666f, 0x087a75, 0x7c3337, 0xf8a522][id],
-    pants = female ? 0x28202b : 0x1b2436
+    pants = cast?.userData?.leads ? (id === 1 ? 0xf4e8d8 : 0x6381a3) : female ? 0x28202b : 0x1b2436
   const tshirt = new T.MeshStandardMaterial({ color: cloth, map: jersey, roughness: 1 })
   // Elliptic cross sections follow the pelvis, ribcage, chest and shoulder line.
   loft(body, tshirt, [
@@ -156,7 +162,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   for (const shade of [0.82, 0.86, 0.83, 0.52, 0.46, 0.61])
     for (let n = 0; n <= 24; n++) neckRGB.push(...neckColor.clone().multiplyScalar(shade).toArray())
   neck.geometry.setAttribute('color', new T.Float32BufferAttribute(neckRGB, 3))
-  const head = group(body, 0, 0.615, 0.019)
+  const head = joint(body, 0, 0.615, 0.019)
   const skull = new T.MeshStandardMaterial({ color: hair, roughness: 0.92, map: jersey })
   oval(head, skin, 0, 0.107, -0.016, 0.08, 0.103, 0.075)
   oval(head, skin, 0, 0.071, 0.016, 0.073, 0.065, 0.048)
@@ -187,7 +193,8 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   }
   if (female) {
     oval(head, hair, 0, 0.049, -0.102, 0.116, 0.242, 0.062)
-    for (const side of [-1, 1]) oval(head, hair, side * 0.086, -0.036, -0.02, 0.035, 0.184, 0.052)
+    if (!cast?.userData?.leads)
+      for (const side of [-1, 1]) oval(head, hair, side * 0.086, -0.036, -0.02, 0.035, 0.184, 0.052)
     loft(body, tshirt, [
       [-0.31, 0.24, 0.173],
       [-0.22, 0.234, 0.158],
@@ -220,7 +227,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   }
   for (const side of [-1, 1]) {
     oval(head, skin, side * 0.084, 0.095, -0.002, 0.016, 0.029, 0.017)
-    const arm = group(body, side * 0.206, 0.46, 0)
+    const arm = joint(body, side * 0.206, 0.46, 0)
     arms.push(arm)
     loft(arm, tshirt, [
       [-0.17, 0.075, 0.081],
@@ -239,7 +246,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       [-0.127, 0.067, 0.069],
     ])
     arm.rotation.z = side * 0.145
-    const elbow = group(arm, 0, -0.3, 0)
+    const elbow = joint(arm, 0, -0.3, 0)
     elbows.push(elbow)
     loft(elbow, skin, [
       [-0.279, 0.031, 0.032],
@@ -254,7 +261,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     for (let k = 0; k < 4; k++)
       oval(elbow, skin, -side * 0.005, -0.355, 0.034 - k * 0.019, 0.014, 0.038 - k * 0.002, 0.011)
     oval(elbow, skin, -side * 0.015, -0.303, 0.04, 0.015, 0.045, 0.016).rotation.x = -0.35
-    const leg = group(root, side * 0.098, 0.91, 0)
+    const leg = joint(root, side * 0.098, 0.91, 0)
     legs.push(leg)
     loft(leg, pants, [
       [-0.438, 0.068, 0.076],
@@ -264,7 +271,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       [0, 0.095, 0.101],
       [0.042, 0.084, 0.072],
     ])
-    const knee = group(leg, 0, -0.417, 0)
+    const knee = joint(leg, 0, -0.417, 0)
     knees.push(knee)
     loft(knee, pants, [
       [-0.425, 0.049, 0.05],
@@ -275,7 +282,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       [-0.041, 0.064, 0.075],
       [0.03, 0.071, 0.078],
     ])
-    const ankle = group(knee, 0, -0.4, 0)
+    const ankle = joint(knee, 0, -0.4, 0)
     feet.push(ankle)
     box(ankle, 0xe9e2d5, 0, -0.07, 0.041, 0.126, 0.047, 0.269, 0.022)
     box(ankle, 0x232326, 0, -0.031, 0.041, 0.125, 0.078, 0.261, 0.032)

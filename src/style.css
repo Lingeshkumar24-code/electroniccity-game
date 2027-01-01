@@ -1185,3 +1185,281 @@ p {
     margin: 0 0 6px;
   }
 }
+.premiere .art {
+  background:
+    linear-gradient(90deg, #031318cd, transparent 67%),
+    linear-gradient(0deg, #0e1018ac, transparent 26%),
+    url(/idhayam.webp) center/cover;
+}
+.premiere #filmTitle b {
+  font-size: 1em;
+  letter-spacing: 0.22em;
+}
+.premiere #filmTitle [lang='ta'] {
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 0.18em;
+}
+#tamil span {
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+body:not(.premiere) #tamil {
+  font-size: clamp(15px, 1.28vw, 21px);
+}
+#cinema [hidden] {
+  display: none !important;
+}
+#cinema canvas,
+#walkKeys {
+  touch-action: none;
+}
+#filmBottom {
+  padding-bottom: max(3.4vh, env(safe-area-inset-bottom));
+  gap: 1.4vh;
+  background: linear-gradient(transparent, #050a10d6 43%, #06080afd);
+}
+#conversation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: min(96%, 760px);
+}
+#cinema input {
+  flex: 1;
+  min-width: 80px;
+  color: white;
+  background: #141c22c9;
+  border: 1px solid #ffffff52;
+  border-radius: 28px;
+  padding: 10px 16px;
+  font:
+    16px Barlow,
+    sans-serif;
+  user-select: text;
+}
+#cinema input::placeholder {
+  color: #c7cacf;
+}
+#cinema #advance,
+#cinema #nearby,
+#cinema .active {
+  background: #ffce80;
+  color: #201405;
+}
+#hint,
+#task {
+  font-size: 14px;
+  color: #f9d7ab;
+  text-shadow: 1px 1px 4px #000;
+}
+#directory {
+  margin: auto;
+  color: #fff;
+  background: #101d22f7;
+  border-radius: 20px;
+  border: 1px solid #ffdb9b52;
+  width: min(740px, 93vw);
+  padding: 0 22px 28px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#directory::backdrop {
+  background: #040914a8;
+}
+#directory header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: #101d22;
+  padding: 18px 0;
+  font-size: 21px;
+  color: #ffcf91;
+  z-index: 1;
+}
+#entries {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(auto-fit, minmax(min(182px, 100%), 1fr));
+}
+#entries h3,
+#entries p {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  margin: 7px 0;
+  font-size: 16px;
+}
+#entries h3 {
+  color: #ffc87a;
+}
+#cinema #entries button {
+  padding: 13px;
+  border-radius: 10px;
+  display: block;
+  text-align: left;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+#walkUI {
+  position: absolute;
+  inset: auto 3vw 6vh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  z-index: 3;
+  pointer-events: none;
+}
+#walkUI button {
+  pointer-events: auto;
+  touch-action: none;
+}
+#walkKeys {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, 1fr);
+}
+#cinema #walkKeys button {
+  width: 46px;
+  height: 46px;
+  font-size: 22px;
+}
+#walkKeys button:first-child {
+  grid-column: 2;
+}
+#walkKeys button:nth-child(2) {
+  grid-column: 1;
+}
+#activities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+  max-width: 55%;
+}
+#task {
+  width: 100%;
+  text-align: right;
+  background: #06101a99;
+  border-radius: 8px;
+  padding: 5px;
+}
+#paths {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#cinema #paths button {
+  padding: 6px 12px;
+}
+#cinema button:focus-visible {
+  outline: 2px solid white;
+}
+@media (max-width: 720px) {
+  #filmTop {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-top: 3.2vh;
+    gap: 5px;
+  }
+  #filmTop > div {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  #filmBottom {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  #conversation {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #cinema #conversation button {
+    padding: 0 9px;
+  }
+  #cinema #advance {
+    min-width: 50%;
+  }
+  #hint {
+    font-size: 12px;
+  }
+  #translation {
+    font-size: 14px;
+  }
+  #cinema #paths button {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+@media (orientation: portrait) {
+  .premiere .art {
+    background:
+      linear-gradient(0deg, #041318 4%, #071018c9 39%, transparent 78%),
+      url(/idhayam.webp) 88% top/auto 70% no-repeat,
+      #041318;
+  }
+  .premiere .splash {
+    top: auto;
+    bottom: 11%;
+    transform: none;
+  }
+  .premiere #filmTitle [lang='ta'] {
+    font-size: min(8vw, 5vh);
+  }
+  .premiere #filmTitle {
+    margin-bottom: 2vh;
+  }
+  .premiere .modes button {
+    height: 5.7vh;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #filmTop {
+    padding-top: 6px;
+    padding-bottom: 15px;
+    flex-wrap: nowrap;
+  }
+  #filmTop > div {
+    flex-basis: auto;
+    text-align: left;
+  }
+  #filmTop small {
+    font-size: 13px;
+  }
+  #cinema #advance {
+    min-width: auto;
+  }
+  #conversation {
+    flex-wrap: nowrap;
+  }
+  #cinema input {
+    padding: 5px 10px;
+  }
+  #filmBottom {
+    gap: 4px;
+    padding-bottom: 6px;
+    padding-top: 20px;
+  }
+  #hint {
+    font-size: 12px;
+  }
+  #words {
+    font-size: 14px;
+  }
+  #translation {
+    font-size: 12px;
+  }
+  #cinema #paths button {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  .premiere #filmTitle [lang='ta'] {
+    font-size: 7vh;
+  }
+  .premiere #filmTitle {
+    margin-bottom: 1.5vh;
+  }
+}

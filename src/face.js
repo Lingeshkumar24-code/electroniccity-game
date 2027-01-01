@@ -4,7 +4,9 @@ import faces from './faces.json'
 // Project the actor's photo onto a measured head surface. Jaw and eyelids
 // move in local 3D space, independently of the neck and torso animation.
 export function makeFace(parent, atlas, actor) {
-  const { vertices, index } = faces[actor]
+  const leads = atlas.userData.leads,
+    slot = actor === 1 ? 0 : 1
+  const { vertices, index } = leads ? leads[slot] : faces[actor]
   const pos = [],
     uv = [],
     jaw = [],
@@ -21,7 +23,8 @@ export function makeFace(parent, atlas, actor) {
   }
   for (const [x, y, z, u, v, open, close] of vertices) {
     pos.push(x, y, z)
-    uv.push(((actor % 2) + u) / 2, 1 - (Math.floor(actor / 2) + v) / 2)
+    if (leads) uv.push((slot + u) / 2, 1 - v)
+    else uv.push(((actor % 2) + u) / 2, 1 - (Math.floor(actor / 2) + v) / 2)
     jaw.push(0, -open, -open * 0.22)
     blink.push(0, close, 0)
     expression.push(...concern(x, y))

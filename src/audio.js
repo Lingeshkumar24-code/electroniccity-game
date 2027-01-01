@@ -157,11 +157,6 @@ export function stopLine() {
   levelNow = 0
 }
 const pending = new Map()
-let held = false
-export function holdLine(flag) {
-  held = flag
-  if (activeSpeech) activeSpeech.playbackRate.value = held ? 0 : 1
-}
 export function prepareSound(name) {
   if (!ctx || buffers.has(name)) return
   if (!pending.has(name)) {
@@ -174,7 +169,7 @@ export function prepareSound(name) {
   }
   return pending.get(name)
 }
-export async function say(id, complete, language = 'kn') {
+export async function say(id, complete, language = 'kn', rate = 1) {
   stopLine()
   const ticket = serial
   if (!on || !ctx) {
@@ -191,7 +186,7 @@ export async function say(id, complete, language = 'kn') {
       return
     }
     src.buffer = buffers.get(name)
-    src.playbackRate.value = held ? 0 : 1
+    src.playbackRate.value = rate
     if (!envelope) {
       envelope = ctx.createAnalyser()
       envelope.fftSize = 512
@@ -219,4 +214,14 @@ export function mouth() {
   const desired = Math.min(1, Math.sqrt(sum / samples.length) * 4.6)
   levelNow += (desired - levelNow) * (desired > levelNow ? 0.82 : 0.42)
   return levelNow
+}
+
+let music = false
+export async function festival(active) {
+  music = active
+  if (active && ctx) {
+    await prepareSound('festival')
+    if (buffers.has('festival') && !loops.has('festival')) loops.set('festival', channel('festival', true))
+  }
+  mix('festival', music ? 0.19 : 0)
 }

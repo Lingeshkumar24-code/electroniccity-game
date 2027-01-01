@@ -455,14 +455,14 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
-One Minute / Tamil voice credits
-The original Tamil lines were synthesized offline using Jeyaram-K's
+Iru Vaanam Oru Idhayam / Tamil voice credits
+The supplied and original Tamil lines were synthesized offline using Jeyaram-K's
 Piper Tamil Voices, ta_IN-HemaLatha-medium and ta_IN-ValluvarNeural-medium.
 https://huggingface.co/Jeyaram-K/piper-tamil-voices
 Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
 Speech was adjusted for character pitch, phrasing, pace and loudness.
 The voice models and synthesis software are not distributed here.
-The teaspoon sound was made with Sound.
+The festival instrumental was made with Sound. New lead textures, cover and scene backgrounds use generated artwork based on supplied references.
 
 Noto Sans Tamil, node_modules/@fontsource/noto-sans-tamil/LICENSE
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tamil)

@@ -350,6 +350,7 @@ async function start(m) {
 }
 function filmLink() {
   document.body.classList.toggle('premiere', location.hash === '#tamil')
+  $('#tamil span').textContent = location.hash === '#tamil' ? 'Enter the story' : 'Iru Vaanam Oru Idhayam'
 }
 filmLink()
 window.addEventListener('hashchange', filmLink)
@@ -357,7 +358,7 @@ $('#tamil').onclick = async () => {
   mode = 'cinema'
   $('#home').hidden = true
   $('#loading').hidden = false
-  $('#loading h2').textContent = 'One Minute'
+  $('#loading h2').textContent = 'Iru Vaanam Oru Idhayam'
   $('#loading span').textContent = 'Loading the film…'
   enable(prefs.audio, prefs.volume)
   const leave = () => {
