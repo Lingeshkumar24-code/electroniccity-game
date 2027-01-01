@@ -178,14 +178,13 @@ export function createValley(people, renderer, lettering) {
   for (let j = -1; j <= 1; j++) {
     const z = -39 + j * 5
     for (let i = 0; i <= 24; i++) {
-      const y = 4.3 + 1.3 * Math.cos(i / 3.82)
+      const y = 5.2 + 0.8 * Math.cos(i / 3.82)
       mesh(ground, new T.SphereGeometry(0.109, 8, 6), light, 31 + i * 0.75, y, z)
       if (i % 2 === 0)
         cyl(ground, [0xbc2540, 0xefb448, 0x247579][i % 3], 31 + i * 0.75, y - 0.32, z, 0.015, 0.52, 3, 0.25)
     }
   }
-  for (const i of [-1, 1])
-    for (const j of [-1, 1]) cyl(ground, metal, 40 + 9 * i, 2.8, -39 + 5 * j, 0.073, 5.6)
+  for (const i of [-1, 1]) for (const j of [-1, 1]) cyl(ground, metal, 40 + 9 * i, 3, -39 + 5 * j, 0.073, 6)
   // Train coaches beyond the platform.
   for (let j = -1; j <= 1; j++) {
     const x = 40 + j * 11.6
@@ -349,14 +348,27 @@ export function createValley(people, renderer, lettering) {
     sun.position.set(-Math.cos(a), Math.abs(Math.sin(a)), day > 0 ? -0.4 : 0.5)
     glow.position.copy(sun.position).multiplyScalar(118).add(pos)
     glow.visible = !wet && day > 0
-    const distance = first ? 0 : 4.1,
-      h = sit ? 1.2 : 1.65
+    // Pull the following camera forward when a facade is between it and Lingesh.
+    let distance = 0
+    if (!first)
+      for (let q = 0.1; q <= 4.11; q += 0.1) {
+        const cx = pos.x - Math.sin(yaw) * q,
+          cz = pos.z + Math.cos(yaw) * q
+        if (blocks.some(([a, b, w, d]) => Math.abs(cx - a) < w + 0.22 && Math.abs(cz - b) < d + 0.22)) break
+        distance = q
+      }
+    const close = distance < 0.68
+    if (close) {
+      hero.visible = false
+      shadows.you.visible = false
+    }
+    const h = sit ? 1.2 : 1.65
     camera.position.set(
       pos.x - Math.sin(yaw) * distance,
-      h + (first ? 0 : 0.8),
+      h + (close ? 0 : 0.8),
       pos.z + Math.cos(yaw) * distance,
     )
-    camera.lookAt(pos.x + Math.sin(yaw) * 3, h - (first ? 0.08 : 0.64), pos.z - Math.cos(yaw) * 3)
+    camera.lookAt(pos.x + Math.sin(yaw) * 3, h - (close ? 0.08 : 0.64), pos.z - Math.cos(yaw) * 3)
     camera.aspect = aspect
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)

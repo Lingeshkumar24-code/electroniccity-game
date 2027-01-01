@@ -83,6 +83,15 @@ try {
   })
   await p.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start
+    // Exercise interim ta-IN transcription UI without sending microphone audio.
+    window.SpeechRecognition = class {
+      start() {
+        if (!this.interimResults || this.lang !== 'ta-IN') throw Error('Need Tamil streaming recognition')
+        this.onresult({ results: [[{ transcript: 'நன்றி' }]] })
+        this.onend()
+      }
+      abort() {}
+    }
     window.voices = []
     AudioBufferSourceNode.prototype.start = function (...params) {
       if (this.onended) window.voices.push(this)
@@ -126,7 +135,9 @@ try {
   await click('#replayLine')
   await p.waitForFunction(() => window.voices.length > 1)
   assert.ok(await p.evaluate(() => !voices[0].onended))
-  await send('நன்றி')
+  await click('#record')
+  assert.equal(await p.inputValue('#speech'), 'நன்றி')
+  await click('#send')
   await shot('bijili')
   assert.equal((await get()).people.b.memories.length, 1)
   await jump(5)
@@ -158,7 +169,13 @@ try {
   await p.waitForFunction(() => !JSON.parse(localStorage['iru-v1']).errand)
   await jump(7)
   await shot('festival')
-  await jump(8)
+  await click('#advance')
+  await send('I promise')
+  await click('#advance')
+  await click('#advance')
+  await click('#advance')
+  assert.match(await text('#translation'), /waited for you/)
+  assert.equal((await get()).chapter, 8)
   await send('மன்னிச்சிடு')
   assert.equal((await get()).conflict, 'open')
   await send('என்னால வேலை முடிஞ்சு வர முடியல')
