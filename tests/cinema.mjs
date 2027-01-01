@@ -19,7 +19,10 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
 })
 try {
-  const p = await browser.newPage({ viewport: { width: 1040, height: 616 }, hasTouch: true })
+  const p = await browser.newPage({
+    viewport: process.env.CONTINUOUS ? { width: 480, height: 270 } : { width: 1040, height: 616 },
+    hasTouch: true,
+  })
   p.setDefaultTimeout(100000)
   const errors = []
   p.on('pageerror', (e) => {
@@ -34,7 +37,10 @@ try {
     const fn = AudioBufferSourceNode.prototype.start
     window.sounds = []
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.onended) window.sounds.push(this)
+      if (this.onended) {
+        // Capture at the actual audio start, before a slow renderer can advance another cue.
+        window.sounds.push(document.querySelector('#words').textContent)
+      }
       return fn.apply(this, args)
     }
   })
@@ -70,12 +76,13 @@ try {
   if (process.env.CONTINUOUS) {
     for (const [i, [who, id]] of lines.entries()) {
       await p.waitForFunction((i) => window.sounds.length >= i + 1, i)
-      const caption = await read('#words')
+      const caption = await p.evaluate((i) => window.sounds[i], i)
       assert.equal(caption, lines[i][3])
       if (i % 5 === 0) console.log('Playing', i)
       if ([3, 11, 23, 32, 37, 52, 57, 58, 60, 65].includes(i)) await shot('scene' + i)
     }
     await p.waitForSelector('#ending:visible')
+    assert.equal(await p.evaluate(() => window.sounds.length), lines.length)
     assert.deepEqual(errors, [])
     console.log('Continuous Tamil playback reached ending')
   } else {
