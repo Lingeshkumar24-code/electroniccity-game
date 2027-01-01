@@ -1,6 +1,8 @@
 import './style.css'
 import {
   createIcons,
+  Film,
+  ChevronLeft,
   UserRound,
   Maximize,
   Minimize,
@@ -29,6 +31,8 @@ import linesKN from './kannada.json'
 import { enable, ambience, say, stopLine } from './audio'
 const $ = (s) => document.querySelector(s),
   icons = {
+    Film,
+    ChevronLeft,
     UserRound,
     Maximize,
     Minimize,
@@ -344,6 +348,39 @@ async function start(m) {
     $('#loading').hidden = true
   }
 }
+function filmLink() {
+  document.body.classList.toggle('premiere', location.hash === '#tamil')
+}
+filmLink()
+window.addEventListener('hashchange', filmLink)
+$('#tamil').onclick = async () => {
+  mode = 'cinema'
+  $('#home').hidden = true
+  $('#loading').hidden = false
+  $('#loading h2').textContent = 'One Minute'
+  $('#loading span').textContent = 'Loading the film…'
+  enable(prefs.audio, prefs.volume)
+  const leave = () => {
+    mode = ''
+    $('#home').hidden = false
+    sync()
+    ambience(0.72, null)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drizzle)
+  }
+  try {
+    const { premiere } = await import('./cinema')
+    await premiere(prefs, leave)
+  } catch (err) {
+    console.error(err)
+    $('#cinema').hidden = true
+    leave()
+    notify('Could not load the film. Check WebGL 2 and reload.')
+  } finally {
+    $('#loading').hidden = true
+    $('#loading h2').textContent = 'Entering Electronic City'
+    $('#loading span').textContent = 'Loading streets…'
+  }
+}
 $('#story').onclick = () => start('story')
 $('#free').onclick = () => start('free')
 function weather() {
@@ -482,7 +519,7 @@ function talk(i) {
   advance()
 }
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || !$('#loading').hidden) return
+  if (mode === 'cinema' || e.repeat || !$('#loading').hidden) return
   if (e.code === 'Escape') {
     if (dialog) back()
     else if (mode && game) pause()

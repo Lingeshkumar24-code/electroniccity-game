@@ -1,3 +1,4 @@
+@import '@fontsource/noto-sans-tamil/tamil-500.css';
 @import '@fontsource/noto-sans-kannada/kannada-500.css';
 @import '@fontsource/anton/latin-400.css';
 @import '@fontsource/barlow-condensed/latin-600.css';
@@ -888,5 +889,299 @@ p {
 @media (orientation: portrait) {
   #panel.lesson {
     max-height: 56dvh;
+  }
+}
+
+[lang='ta'] {
+  font-family: 'Noto Sans Tamil', sans-serif;
+  font-weight: 500;
+}
+#tamil {
+  background: linear-gradient(100deg, #44251fd9, #1a1818ec);
+  border: 1px solid #f3b667a8;
+  color: #ffe1af;
+}
+#tamil:hover {
+  background: #6c291ef5;
+}
+#filmTitle {
+  display: none;
+}
+.premiere .splash .kicker,
+.premiere h1 {
+  display: none;
+}
+.premiere #filmTitle {
+  display: block;
+  margin-bottom: clamp(18px, 4vh, 54px);
+  font-size: clamp(15px, 1.55vw, 24px);
+}
+#filmTitle small {
+  font-size: 0.82em;
+  letter-spacing: 0.16em;
+  color: #f7d18d;
+}
+#filmTitle [lang='ta'] {
+  font-size: min(5.45vw, 9.2vh);
+  line-height: 1.55;
+  margin: 0.21em 0 0.04em;
+  letter-spacing: -0.055em;
+  text-shadow: 0 5px 30px #110808bd;
+}
+#filmTitle b {
+  font: 600 1.12em 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0.36em;
+}
+.premiere #tamil {
+  order: -1;
+  background: #ffba2d;
+  color: #161517;
+  border-color: #ffba2d;
+}
+.premiere #tamil:hover {
+  background: #ffcf57;
+}
+.premiere #story {
+  color: white;
+  background: #161b20b8;
+  border: 1px solid #ffffff66;
+}
+#cinema {
+  position: fixed;
+  inset: 0;
+  background: #070a0f;
+  z-index: 5;
+  overflow: hidden;
+  font-size: 16px;
+}
+#cinema canvas {
+  position: absolute;
+  inset: 0;
+}
+#cinema:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, transparent 40%, #03050a58 98%);
+  box-shadow:
+    inset 0 2.4vh #060708,
+    inset 0 -2.4vh #060708;
+}
+#filmTop,
+#filmBottom {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  padding: 0 max(16px, 3vw);
+  display: flex;
+  align-items: center;
+}
+#filmTop {
+  top: 0;
+  gap: 9px;
+  background: linear-gradient(#03070edd, transparent);
+  padding-top: max(4.5vh, env(safe-area-inset-top));
+  padding-bottom: 5vh;
+}
+#filmTop > div {
+  display: grid;
+  gap: 3px;
+  margin-right: auto;
+  text-shadow: 1px 2px 4px #000;
+}
+#when {
+  font-size: 14px;
+  color: #ece5d9;
+}
+#cinema button,
+#cinema select {
+  color: #fff;
+  cursor: pointer;
+  background: #11141abb;
+  border-radius: 20px;
+  min-height: 36px;
+  padding: 0 15px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid #ffffff42;
+}
+#cinema select {
+  max-width: 104px;
+  padding: 0 10px;
+}
+#cinema option {
+  color: white;
+  background: #12181b;
+}
+#cinema #exitFilm,
+#cinema #previous,
+#cinema #replayLine {
+  width: 36px;
+  padding: 0;
+}
+#filmBottom {
+  bottom: 0;
+  flex-direction: column;
+  gap: 2vh;
+  justify-content: flex-end;
+  text-align: center;
+  min-height: 36%;
+  background: linear-gradient(transparent, #04080bcb 52%, #05070afc);
+  padding-top: 8vh;
+  padding-bottom: max(4.2vh, env(safe-area-inset-bottom));
+}
+#captions {
+  max-width: min(95%, 1040px);
+  text-shadow:
+    0 1px 6px #000,
+    0 1px 3px #000;
+}
+#speaker {
+  letter-spacing: 0.22em;
+  font-size: clamp(13px, 1.9vh, 17px);
+}
+#words {
+  font-size: clamp(17px, min(2.92vh, 2.05vw), 30px);
+  line-height: 1.55;
+  margin: 0.28em 0 0.22em;
+  text-wrap: balance;
+}
+#translation {
+  font-size: clamp(15px, 2.18vh, 23px);
+  color: #dedfe2;
+  text-wrap: balance;
+}
+#filmControls,
+#paths,
+#filmEnd > div:last-child {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
+}
+#cinema #hold {
+  min-width: 96px;
+}
+#cinema #paths button {
+  display: grid;
+  gap: 6px;
+  padding: 13px 22px;
+  border-radius: 8px;
+  background: #171311dd;
+}
+#paths span {
+  color: #ffcc78;
+}
+#cinema button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+#cinema #other,
+#cinema button:hover:not(:disabled) {
+  color: #191916;
+  background: #ffc268;
+}
+#cinema #paths button:hover span {
+  color: #17120b;
+}
+#lastTitle {
+  font-size: clamp(26px, 4vh, 54px);
+  margin-top: 0.22em;
+}
+#lastEn {
+  margin: 2px 0 16px;
+  font-size: 20px;
+}
+#filmMeter {
+  position: absolute;
+  height: 3px;
+  background: var(--gold);
+  bottom: 0;
+  z-index: 3;
+  transition: width 0.32s;
+}
+@media (orientation: portrait) {
+  #filmTitle [lang='ta'] {
+    font-size: 9.5vw;
+  }
+  #filmTop {
+    gap: 6px;
+    padding: 5vh 3vw;
+  }
+  #filmTop small {
+    font-size: 13px;
+  }
+  #when {
+    font-size: 12px;
+  }
+  #cinema select {
+    max-width: 77px;
+  }
+  #cinema button,
+  #cinema select {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  #cinema #paths button {
+    padding: 11px 8px;
+    font-size: 12px;
+  }
+  #cinema #paths span {
+    font-size: 13px;
+  }
+  #filmBottom {
+    min-height: 41%;
+    padding-bottom: max(6vh, env(safe-area-inset-bottom));
+  }
+  #words {
+    font-size: clamp(16px, 4.25vw, 22px);
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .splash {
+    font-size: min(8.4vw, 12vh);
+    top: 45%;
+  }
+  #cinema:after {
+    box-shadow: none;
+  }
+  #filmTop {
+    padding-top: 10px;
+  }
+  #filmBottom {
+    padding-bottom: 9px;
+    gap: 6px;
+    padding-top: 40px;
+  }
+  #words {
+    font-size: 14px;
+    margin: 1px;
+    line-height: 1.36;
+  }
+  #translation,
+  #when {
+    font-size: 13px;
+  }
+  #cinema button,
+  #cinema select,
+  #cinema #paths button {
+    min-height: 30px;
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+  #cinema #paths button {
+    display: flex;
+    gap: 6px;
+  }
+  #lastTitle {
+    font-size: 20px;
+  }
+  #lastEn {
+    font-size: 15px;
+    margin: 0 0 6px;
   }
 }

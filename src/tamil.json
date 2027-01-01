@@ -1,0 +1,54 @@
+[
+  [1, "ஒரு நிமிஷம். அந்தக் கரண்டியை இன்னொரு தடவை தட்ட முடியுமா?", "One second. Could you tap that spoon again?"],
+  [0, "ஏங்க, டீ நல்லா இல்லன்னு நினைச்சீங்களா?", "Why? Did you think I didn’t like the tea?"],
+  [1, "இல்ல. மழை, ரயில், அதுக்கு நடுவுல அந்தச் சின்ன சத்தம்.", "No. The rain, the train, and that little sound in between."],
+  [1, "வானொலிக்கு ஒரு நிமிஷத்துல பெங்களூரைக் கேட்க வைக்கணும்.", "I have one minute to make people hear Bengaluru on the radio."],
+  [0, "ஒரு நிமிஷம் போதுமா? இந்த ஊர்ல சிக்னலே ரெண்டு நிமிஷம்.", "One minute? Even the traffic lights here take two."],
+  [1, "நான் இனியா. நாளைக்கும் இங்கே வருவீங்களா?", "I’m Iniya. Will you be here tomorrow?"],
+  [0, "வருவேன். ஆனா நாளைக்கு நீங்கதான் டீ வாங்கித் தரணும்.", "I will. But tomorrow, the tea’s on you."],
+  [1, "சரி. கரண்டி உங்க பொறுப்பு.", "Deal. You bring the spoon."],
+
+  [3, "இனியா, ஒரு மாசமா ஒரே கடையில என்ன பதிவு பண்றே?", "Iniya, you’ve been at the same tea stall for a month. What are you recording?"],
+  [1, "அந்தக் கடை பக்கத்துல இப்போ ஒரு புது சத்தம் கேக்குது.", "There’s a new sound by the stall these days."],
+  [3, "அந்தப் பையனோட சிரிப்பு தானே?", "That boy’s laugh, right?"],
+  [1, "அக்கா, நீங்க எப்படி கண்டுபிடிச்சீங்க?", "How did you know?"],
+  [3, "உன் பதிவுல மழை நின்னுடுச்சு. நீ மட்டும் இன்னும் சிரிக்கிறே.", "The rain stopped on your recording. You’re still laughing."],
+
+  [1, "இன்னைக்கு கரண்டி எங்கே?", "Where’s the spoon today?"],
+  [0, "இன்னைக்கு உன்கிட்ட ஒரு விஷயம் சொல்லணும். இதை அணைச்சிடு.", "I want to tell you something. Switch that off."],
+  [1, "அணைச்சிட்டேன். சொல்லு.", "It’s off. Tell me."],
+  [0, "நான் மூணு வாரமா டீ குடிக்கிறதில்ல.", "I haven’t been drinking tea for three weeks."],
+  [1, "அப்போ தினமும் எதுக்கு வர்றே?", "Then why do you come here every day?"],
+  [0, "நீ சிரிக்கும்போது கொஞ்சம் கண்ணை மூடுவே. அதைப் பார்க்கத்தான்.", "You close your eyes a little when you laugh. I come to see that."],
+  [0, "இனியா, நான் உன்னைக் காதலிக்கிறேன்.", "Iniya, I’m in love with you."],
+  [1, "எனக்கு டீயே பிடிக்காது. உனக்காகத்தான் வந்தேன்.", "I don’t even like tea. I came for you."],
+  [1, "நானும் உன்னைக் காதலிக்கிறேன்.", "I love you too."],
+
+  [3, "இனியா, கடைசி பதிவுல உங்க ரெண்டு பேரோட குரலும் இருக்கு.", "Iniya, I can hear both of you on the last recording."],
+  [1, "அய்யோ, சிவப்பு விளக்கு அணைஞ்சுதே!", "Oh no. The red light went out!"],
+  [3, "திரைதான் அணைஞ்சிருக்கு. இதை வேற யாராவது கேட்டாங்களா?", "Only the screen went dark. Did anyone else hear it?"],
+  [1, "உங்களுக்கு மட்டும் தான் அனுப்பினேன். அதை அழிச்சிடுங்க.", "I only sent it to you. Please delete it."],
+  [3, "அழிச்சிட்டேன். அவர்கிட்ட நீயே சொல்லிடு.", "It’s gone. He should hear it from you."],
+
+  [1, "நேத்து நீ சொன்னது பதிவாகிடுச்சு. ரேவதி அக்கா கேட்டுட்டாங்க.", "Last night got recorded. Revathi heard what you said."],
+  [0, "என் குரல் நடுங்குனது கூடவா?", "Even the part where my voice shook?"],
+  [1, "ஆமா. கேட்காம அனுப்பிட்டேன். மன்னிச்சிடு.", "Yes. I sent it without listening first. I’m sorry."],
+  [0, "என் வாழ்க்கையில அதை முதல் தடவை சொன்னேன். உன்கிட்ட மட்டும்.", "That was the first time in my life I’d said that. It was just for you."],
+  [1, "எல்லாப் பதிவையும் அழிச்சிட்டேன். நீ கோபப்படுறது நியாயம்.", "I’ve deleted every copy. You have every right to be angry."],
+  [0, "கொஞ்ச நாள் நாம பார்க்க வேண்டாம், இனியா.", "Let’s not see each other for a while, Iniya."],
+
+  [1, "இன்னைக்கு என் நிகழ்ச்சியைக் கேட்டியா?", "Did you hear my show today?"],
+  [0, "கடைசியில பத்து நொடி சத்தமே இல்ல. ஏன்?", "There were ten seconds of silence at the end. Why?"],
+  [1, "அது உனக்காக. சில விஷயங்களைக் கேட்க ரெண்டு பேர் போதும்.", "That was for you. Some things only need two listeners."],
+  [1, "நான் போகட்டுமா?", "Should I go?"],
+
+  [0, "ஒரு நிமிஷம். இன்னைக்கு என்கூட கொஞ்சம் நடக்கிறியா?", "One minute. Will you walk with me today?"],
+  [1, "எவ்வளவு தூரம்?", "How far?"],
+  [0, "முதல் சிக்னல் வரைக்கும். அங்கே ரெண்டு நிமிஷம் கிடைக்கும்.", "To the first traffic light. That’ll buy us another two minutes."],
+  [1, "அப்போ மெதுவா நடப்போம்.", "Then let’s walk slowly."],
+
+  [0, "போயிட்டு வா, இனியா. உன் நிகழ்ச்சியை நான் தொடர்ந்து கேட்பேன்.", "Take care, Iniya. I’ll keep listening to your show."],
+  [1, "சரி. உனக்காக ஒரு விஷயம் கொண்டு வந்தேன்.", "Okay. I brought you something."],
+  [0, "என்னோட கரண்டி!", "My spoon!"],
+  [1, "ஆமா. அந்தச் சத்தம் இனிமே உனக்கு மட்டும்.", "Yes. That little sound is all yours now."]
+]

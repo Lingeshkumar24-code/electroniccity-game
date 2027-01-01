@@ -1,0 +1,346 @@
+import * as T from 'three'
+import { human, group, paint, box, mesh, cyl, batch } from './models'
+import { mouth } from './audio'
+
+function art(w, h, draw) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  draw(canvas.getContext('2d'), w, h)
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  return new T.MeshBasicMaterial({ map: tex })
+}
+function panel(parent, mat, x, y, z, w, h) {
+  return mesh(parent, new T.PlaneGeometry(w, h), mat, x, y, z)
+}
+
+// The light and skyline change over the course of the film. Distant windows
+// use a shallow-focus painted backdrop behind the physical sets and rain.
+function skyline(dawn) {
+  return art(2048, 768, (c, w, h) => {
+    let seed = 183
+    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    const grad = c.createLinearGradient(0, 0, 0, h)
+    const tones = dawn
+      ? ['#44556e', '#c78a83', '#ffbb7a', '#534451']
+      : ['#051223', '#194459', '#325266', '#041320']
+    tones.forEach((color, i) => grad.addColorStop([0, 0.31, 0.53, 1][i], color))
+    c.fillStyle = grad
+    c.fillRect(0, 0, w, h)
+
+    for (let layer = 0; layer < 2; layer++) {
+      for (let x = 0; x < w;) {
+        const b = 45 + rand() * 120,
+          y = (0.2 + layer * 0.13 + rand() * 0.3) * h
+        c.fillStyle = dawn ? ['#594a5b93', '#292736e5'][layer] : ['#0c1e31a8', '#071924ef'][layer]
+        c.fillRect(x, y, b, h)
+        for (let col = 0; col < b - 18; col += 17)
+          for (let j = 13; j < 310; j += 23) {
+            if (rand() > 0.48) continue
+            c.fillStyle = rand() < 0.55 ? '#ffb97f96' : '#80ddff60'
+            c.fillRect(x + col + 9, y + j, 9, 8)
+          }
+        x += b + rand() * 28
+      }
+    }
+    // Apply depth blur once to the entire skyline, not per window.
+    const flat = document.createElement('canvas')
+    flat.width = w
+    flat.height = h
+    flat.getContext('2d').drawImage(c.canvas, 0, 0)
+    c.filter = 'blur(6px)'
+    c.drawImage(flat, -12, -12, w + 24, h + 24)
+    c.filter = 'none'
+    for (let i = 0; i < 225; i++) {
+      const x = w * rand(),
+        y = 245 + rand() * 303,
+        r = rand() ** 2 * 15 + 3
+      const color = ['#ffae58', '#ffda85', '#fa502a', '#55dfff', '#fff9da'][i % 5]
+      const g = c.createRadialGradient(x, y, r * 0.1, x, y, r * 2.2)
+      g.addColorStop(0, color + 'ba')
+      g.addColorStop(0.39, color + '9c')
+      g.addColorStop(0.47, color + '38')
+      g.addColorStop(1, color + '00')
+      c.fillStyle = g
+      c.fillRect(x - 3 * r, y - 3 * r, r * 6, r * 6)
+    }
+  })
+}
+function lettering(text, color, bg) {
+  return art(768, 156, (c) => {
+    c.fillStyle = bg
+    c.fillRect(0, 0, 768, 156)
+    c.fillStyle = color
+    c.font = '600 93px "Barlow Condensed",sans-serif'
+    c.textAlign = 'center'
+    c.fillText(text, 384, 111, 708)
+  })
+}
+function cable(parent, points, color, r) {
+  const path = new T.CatmullRomCurve3(points.map((a) => new T.Vector3(...a)))
+  return mesh(parent, new T.TubeGeometry(path, 40, r, 8), color)
+}
+function dress(actor, id) {
+  const { head, body } = actor.userData
+  const gold = new T.MeshStandardMaterial({ color: 0xf6bb69, roughness: 0.29, metalness: 0.25 })
+  if (id === 1) {
+    const drape = [
+      [0.085, 0.53, -0.113],
+      [0.156, 0.557, 0.015],
+      [0.159, 0.513, 0.101],
+      [0.121, 0.391, 0.152],
+      [-0.068, 0.165, 0.126],
+      [-0.19, 0.012, 0.038],
+      [-0.206, -0.266, 0.058],
+    ]
+    const weave = new T.MeshStandardMaterial({ color: 0x98334b, roughness: 0.83 })
+    for (let k = -5; k <= 5; k++)
+      cable(
+        body,
+        drape.map(([x, y, z], i) => [
+          x + (i < 4 ? k * 0.009 : 0),
+          y + (i >= 4 && i < 6 ? k * 0.01 : 0),
+          z + 0.003 * Math.cos(k) + (i === 6 ? k * 0.009 : 0),
+        ]),
+        Math.abs(k) === 5 ? gold : weave,
+        k === 5 || k === -5 ? 0.0023 : 0.007,
+      )
+    for (const side of [-1, 1]) {
+      const ear = group(head, 0.087 * side, 0.078, 0.017)
+      cyl(ear, gold, 0, -0.011, 0, 0.002, 0.024)
+      cyl(ear, gold, 0, -0.026, 0, 0.012, 0.013, 16, 0.004)
+      mesh(ear, new T.SphereGeometry(0.0046, 12, 10), 0xfffae0, 0, -0.036, 0)
+    }
+  }
+  if (id === 3) {
+    for (const side of [-1, 1]) {
+      const ear = group(head, side * 0.099, 0.112, -0.006)
+      cyl(ear, 0x171820, 0, 0, 0, 0.05, 0.034, 26).rotation.z = Math.PI / 2
+      cyl(ear, gold, side * 0.018, 0, 0, 0.036, 0.005, 24).rotation.z = Math.PI / 2
+    }
+    cable(
+      head,
+      [
+        [-0.108, 0.135, 0],
+        [-0.099, 0.236, 0],
+        [0, 0.28, 0],
+        [0.099, 0.236, 0],
+        [0.108, 0.135, 0],
+      ],
+      0x27202b,
+      0.012,
+    )
+  }
+}
+
+export async function createSet(host) {
+  const cast = await new T.TextureLoader().loadAsync(window.gameFiles?.['cast.webp'] || './cast.webp')
+  cast.colorSpace = T.SRGBColorSpace
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  host.prepend(renderer.domElement)
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(34, 1, 0.023, 32)
+  scene.background = new T.Color(0x111d2d)
+  const people = {}
+  for (const id of [0, 1, 3]) {
+    const actor = human(scene, cast, id, [0x344865, 0x0e8075, null, 0xb45335][id], true)
+    dress(actor, id)
+    people[id] = actor
+  }
+  const sky = [skyline(false), skyline(true)]
+  const view = panel(scene, sky[0], 0, 1.6, -5.5, 17, 6.375)
+  const warm = new T.DirectionalLight(0xffdec0, 2.16)
+  warm.position.set(-2, 3, 4)
+  const rim = new T.DirectionalLight(0xffb96e, 4.65)
+  rim.position.set(3, 2, -4)
+  const fill = new T.HemisphereLight(0xcadfff, 0xeca195, 1.32)
+  scene.add(warm, rim, fill)
+  const cafe = group(scene),
+    studio = group(scene),
+    platform = group(scene)
+  const iron = 0x213340,
+    brass = 0xa47042,
+    lit = paint(0xffdd95, false)
+  const bulb = new T.SphereGeometry(0.033, 12, 9)
+  for (let i = -8; i <= 8; i++) {
+    const y = 2.22 - 0.47 * Math.cos(i * 0.55)
+    mesh(cafe, bulb, lit, i * 0.372, y, -1.75)
+    cyl(cafe, brass, i * 0.372, y + 0.044, -1.75, 0.014, 0.045)
+  }
+  cable(
+    cafe,
+    Array.from({ length: 17 }, (_, i) => [(i - 8) * 0.372, 2.29 - 0.47 * Math.cos((i - 8) * 0.55), -1.75]),
+    iron,
+    0.007,
+  )
+  for (let i = -2; i <= 2; i++) {
+    box(cafe, iron, i * 1.77, 1.5, -2.35, 0.07, 3, 0.07)
+    box(studio, iron, i * 1.38, 1.5, -1.23, 0.055, 3, 0.09)
+    box(platform, iron, i * 1.91 + 0.82, 1.5, -2.1, 0.13, 3, 0.13)
+  }
+  for (const set of [cafe, platform]) {
+    for (let i = 0; i < 4; i++) box(set, iron, 0, 0.49 + i * 0.18, -1.1, 8, 0.025, 0.024)
+    box(set, brass, 0, 1.1, -1.1, 8, 0.05, 0.051)
+  }
+  box(cafe, 0x744028, 0, 0.973, 0.405, 2.86, 0.08, 0.45, 0.033)
+  const spoon = group(cafe, -0.25, 1.08, 0.365)
+  cyl(spoon, 0xbebdb5, 0, 0.054, 0, 0.003, 0.15, 10)
+  mesh(spoon, new T.SphereGeometry(0.011, 14, 12), 0xbebdb5, 0, 0.13, 0).scale.set(1, 1.52, 0.32)
+  for (const side of [-1, 1]) {
+    const x = side * 0.28
+    cyl(cafe, 0xe2cdb6, x, 1.023, 0.36, 0.087, 0.014, 32)
+    cyl(cafe, 0xdecdb1, x, 1.088, 0.36, 0.045, 0.116, 32, 0.063)
+    cyl(cafe, 0x632f16, x, 1.147, 0.36, 0.057, 0.002, 32)
+    mesh(cafe, new T.TorusGeometry(0.025, 0.006, 8, 24), 0xe8d8bb, x + side * 0.062, 1.094, 0.36)
+  }
+  box(cafe, iron, 0, 1.048, 0.336, 0.095, 0.069, 0.14, 0.016)
+  box(cafe, paint(0xff5544, false), 0, 1.068, 0.408, 0.03, 0.007, 0.003)
+  box(platform, 0x141f35, 0, 2.38, -2, 7, 0.44, 0.17)
+  box(platform, lit, 0, 2.147, -1.92, 7, 0.02, 0.05)
+  panel(platform, lettering('ELECTRONIC CITY', '#ffcf51', '#141f35'), -0.14, 2.375, -1.906, 1.77, 0.36)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 20; i++)
+      box(studio, i % 2 ? 0x723c2a : 0x482e27, s * (0.72 + i * 0.085), 1.45, -1.15, 0.071, 3.6, 0.22)
+    box(studio, lit, s * 0.75, 1.56, -1.017, 0.018, 2.6, 0.022)
+  }
+  box(studio, iron, 0, 1.035, 0.403, 3, 0.117, 0.36)
+  box(studio, 0x311a23, 0, 1.98, -1.11, 0.79, 0.216, 0.17, 0.018)
+  panel(studio, lettering('ON AIR', '#ff7e72', '#52131b'), 0, 1.98, -1.019, 0.766, 0.173)
+  for (const s of [-1, 1]) {
+    const x = s * 0.22
+    cyl(studio, iron, x, 1.11, 0.28, 0.09, 0.034)
+    cyl(studio, iron, x, 1.22, 0.28, 0.012, 0.212)
+    cyl(studio, iron, x, 1.36, 0.28, 0.037, 0.132, 24)
+    for (let i = 0; i < 9; i++) cyl(studio, brass, x, 1.365 + i * 0.008, 0.038, 0.003, 20)
+    box(studio, lit, x, 1.337, 0.319, 0.014, 0.008, 0.004)
+  }
+  for (const set of [cafe, studio, platform]) batch(set)
+  const rainGeo = new T.BufferGeometry(),
+    drops = new Float32Array(600 * 6)
+  for (let i = 0; i < drops.length; i += 6) {
+    drops[i] = Math.random() * 8 - 4
+    drops[i + 1] = Math.random() * 4
+    drops[i + 2] = -Math.random() * 2 - 0.54
+  }
+  rainGeo.setAttribute('position', new T.BufferAttribute(drops, 3))
+  const rain = new T.LineSegments(
+    rainGeo,
+    new T.LineBasicMaterial({ color: 0xaddef9, transparent: true, opacity: 0.23, depthWrite: false }),
+  )
+  rain.frustumCulled = false
+  scene.add(rain)
+  let line = 0,
+    speaker = 1,
+    sceneId = 0,
+    age = 0,
+    time = 0,
+    last = 0,
+    paused = false,
+    width,
+    height
+  function take(index, who, where) {
+    line = index
+    speaker = who
+    sceneId = where
+    age = 0
+    studio.visible = where === 1 || where === 3
+    platform.visible = where >= 4
+    cafe.visible = !platform.visible && !studio.visible
+    view.material = sky[+(where === 5)]
+    rain.visible = !studio.visible && where !== 5
+    warm.color.set(where === 4 ? 0xadcaf4 : studio.visible ? 0xffc69f : 0xffe3ce)
+    rim.color.set(where === 4 ? 0x80c9ff : where === 5 ? 0xffbc6e : 0xff9c5d)
+    rim.intensity = where === 5 ? 5.8 : 3.8
+    people[0].visible = !studio.visible
+    people[3].visible = studio.visible
+  }
+  function frame(now) {
+    if (paused && width === innerWidth && height === innerHeight) {
+      last = now
+      return
+    }
+    if (width !== innerWidth || height !== innerHeight) {
+      width = innerWidth
+      height = innerHeight
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, 1580 / Math.max(width, height)))
+      renderer.setSize(width, height)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+    }
+    const dt = paused ? 0 : Math.min(0.085, (now - last) / 1000)
+    last = now
+    age += dt
+    time += dt
+    const narrow = camera.aspect < 0.82
+    const wide = [0, 4, 7, 8, 12, 13, 16, 21, 22, 26, 27, 32, 33, 40, 44].includes(line)
+    const soft = [18, 19, 20, 21, 28, 30, 31, 32, 35, 36, 37, 40, 41, 44].includes(line)
+    const half = sceneId === 4 ? 0.475 : 0.374,
+      level = paused ? 0 : mouth()
+    for (const actor of Object.values(people)) {
+      if (!actor.visible) continue
+      const right = actor === people[1],
+        sign = right ? -1 : 1,
+        speaking = actor === people[speaker],
+        voice = speaking ? level : 0
+      const local = time + (right ? 2 : 0)
+      const { pose, head, body, arms, elbows } = actor.userData
+      const mood = line >= 22 && line < 37 ? 1 : line >= 41 ? 0.64 : line >= 14 && line <= 17 ? 0.36 : 0
+      pose(local, 0, 0, false, voice, false, false, mood)
+      actor.position.x = -sign * half
+      actor.rotation.y = sign * (wide ? 0.685 : 0.408) + 0.028 * Math.sin(local * 1.37)
+      const dip = soft && !speaking ? 0.085 : 0
+      head.rotation.x +=
+        dip +
+        mood * 0.086 * (0.5 + 0.5 * Math.sin(age * 1.5)) +
+        (right ? -0.059 : 0.038) +
+        Math.sin(local * 2.3) * 0.017
+      head.rotation.y += sign * (wide ? 0.095 : 0.054)
+      head.rotation.z += sign * (soft ? 0.045 : 0.011)
+      body.rotation.x += soft ? 0.03 : 0
+      const gesture = speaking && !soft ? 0.192 * Math.sin(Math.min(1, age / 2.3) * Math.PI) : 0
+      const index = right ? 0 : 1
+      arms[index].rotation.x -= 0.164 + gesture
+      elbows[index].rotation.x -= 0.39 + gesture * 3 + voice * 0.12
+      elbows[index].rotation.y = sign * -0.25
+    }
+    spoon.rotation.z = 0.23 + 0.14 * Math.exp(-age * 2) * Math.sin(age * 19)
+    if (rain.visible) {
+      for (let i = 0; i < drops.length; i += 6) {
+        drops[i + 1] -= dt * 3.5
+        if (drops[i + 1] < 0) drops[i + 1] += 4
+        drops[i + 3] = drops[i] - 0.013
+        drops[i + 4] = drops[i + 1] + 0.117
+        drops[i + 5] = drops[i + 2]
+      }
+      rainGeo.attributes.position.needsUpdate = true
+    }
+    const side = speaker === 1 ? 1 : -1
+    const drift = Math.min(1, age / 5)
+    const f = people[speaker].scale.y
+    if (wide) {
+      const dist = Math.max(2.39, (half * 2 + 0.72) / (0.605 * camera.aspect))
+      camera.position.set(0.06 + 0.23 * Math.sin(time * 0.44), 1.64, dist - 0.12 * drift)
+      camera.lookAt(0, 1.36 - (narrow ? 0.11 : 0), 0)
+    } else {
+      const d = (soft ? 1.1 : 1.28) + (narrow ? 0.22 : 0) - drift * 0.068
+      camera.position.set(side * (half - 0.24) + Math.sin(time * 0.56) * 0.026, 1.61 * f + 0.052, d)
+      camera.lookAt(side * (half - (narrow ? 0.006 : 0.084)), 1.555 * f - (narrow ? 0.01 : 0), 0.039)
+    }
+    renderer.render(scene, camera)
+  }
+  return {
+    take,
+    play() {
+      paused = false
+      last = performance.now()
+      renderer.setAnimationLoop(frame)
+    },
+    pause(value) {
+      paused = value
+    },
+    stop() {
+      renderer.setAnimationLoop(null)
+    },
+  }
+}

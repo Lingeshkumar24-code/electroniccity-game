@@ -7,7 +7,7 @@
     "build": "vite build --base=./",
     "preview": "vite preview",
     "offline": "node offline.mjs",
-    "test": "npm run offline && node tests/game.mjs"
+    "test": "npm run offline && node tests/game.mjs && node tests/cinema.mjs"
   },
   "repository": {
     "type": "git",
@@ -25,6 +25,7 @@
     "@fontsource/barlow": "^6.0.2",
     "@fontsource/barlow-condensed": "^6.0.2",
     "@fontsource/noto-sans-kannada": "^6.0.1",
+    "@fontsource/noto-sans-tamil": "^6.0.1",
     "lucide": "^1.98.0",
     "three": "^0.180.0",
     "vite": "^7.3.8"

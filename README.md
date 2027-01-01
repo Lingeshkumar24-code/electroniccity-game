@@ -31,3 +31,13 @@ Kannada dialogue uses two synthetic voices from SYSPIN, [KannadaMale](https://hu
 ## Browser checks
 
 Run `npm test` with Chromium installed. Set `CHROMIUM_PATH` if the executable is outside `/usr/bin/chromium`. The test runs the self-contained HTML in Chromium, blocks external requests, drives both vehicles, changes weather, checks speech playback and replay, completes a story route, switches modes and finishes both interior activities. Set GAME_URL to test a deployed version instead.
+
+## One Minute · ஒரு நிமிடம்
+
+Select **Tamil Cinema** on the home screen or open [the Tamil premiere](https://electroniccity-game.vercel.app/#tamil). This standalone interactive short follows a radio producer, Iniya, her colleague Revathi and the player through six scenes in Bengaluru. It uses the game's actors in original roles and leaves the Kannada story save untouched.
+
+Tamil dialogue plays automatically with English and Tamil subtitles. Space pauses and resumes playback. Use the arrow keys to step through lines, the scene menu to jump in time, and 1 or 2 to decide how to answer Iniya at the platform. At the end, use Other ending to watch the alternate outcome. Escape returns to the game menu.
+
+All 45 Tamil clips were synthesized with two locally run [Piper Tamil Voices](https://huggingface.co/Jeyaram-K/piper-tamil-voices) from Jeyaram-K, with pitch and pacing variations for three roles. See THIRD-PARTY.txt for attribution. No movie footage, soundtrack or script is included.
+
+The second part of `npm test` checks Tamil autoplay, pausing, replay, scene navigation, both endings and the original save slot. To check the published film directly, run `GAME_URL=https://electroniccity-game.vercel.app/ node tests/cinema.mjs`.

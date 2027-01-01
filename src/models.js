@@ -110,7 +110,7 @@ function fabric() {
   return a
 }
 const jersey = fabric()
-export function human(scene, cast, id = 0, shirtColor) {
+export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   const root = group(scene),
     female = id % 2,
     body = group(root, 0, 0.927, 0),
@@ -157,7 +157,6 @@ export function human(scene, cast, id = 0, shirtColor) {
     for (let n = 0; n <= 24; n++) neckRGB.push(...neckColor.clone().multiplyScalar(shade).toArray())
   neck.geometry.setAttribute('color', new T.Float32BufferAttribute(neckRGB, 3))
   const head = group(body, 0, 0.615, 0.019)
-  const detailed = !shirtColor
   const skull = new T.MeshStandardMaterial({ color: hair, roughness: 0.92, map: jersey })
   oval(head, skin, 0, 0.107, -0.016, 0.08, 0.103, 0.075)
   oval(head, skin, 0, 0.071, 0.016, 0.073, 0.065, 0.048)
@@ -294,11 +293,13 @@ export function human(scene, cast, id = 0, shirtColor) {
   if (female) root.scale.set(0.79, 0.94, 0.88)
   root.userData.head = head
   root.userData.body = body
+  root.userData.arms = arms
+  root.userData.elbows = elbows
   root.traverse((c) => {
     if (c.isMesh) c.castShadow = true
   })
-  root.userData.pose = (t, stride, amount, run, voice = 0, sit = false, driving = false) => {
-    animate?.(t, voice)
+  root.userData.pose = (t, stride, amount, run, voice = 0, sit = false, driving = false, mood = 0) => {
+    animate?.(t, voice, mood)
     const breath = Math.sin(t * 1.92)
     const sway = Math.cos(stride) * amount
     const bounce = 1 - Math.abs(Math.sin(stride))

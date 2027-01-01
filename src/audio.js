@@ -156,19 +156,42 @@ export function stopLine() {
   }
   levelNow = 0
 }
-export async function say(id, complete) {
+const pending = new Map()
+let held = false
+export function holdLine(flag) {
+  held = flag
+  if (activeSpeech) activeSpeech.playbackRate.value = held ? 0 : 1
+}
+export function prepareSound(name) {
+  if (!ctx || buffers.has(name)) return
+  if (!pending.has(name)) {
+    pending.set(
+      name,
+      load(name)
+        .catch((e) => console.warn('Audio unavailable', name, e))
+        .finally(() => pending.delete(name)),
+    )
+  }
+  return pending.get(name)
+}
+export async function say(id, complete, language = 'kn') {
   stopLine()
   const ticket = serial
   if (!on || !ctx) {
     complete?.()
     return
   }
-  const name = 'kn' + id
+  const name = language + id
   try {
-    if (!buffers.has(name)) await load(name)
+    if (!buffers.has(name)) await prepareSound(name)
     if (ticket !== serial) return
     const src = ctx.createBufferSource()
+    if (!buffers.has(name)) {
+      complete?.(false)
+      return
+    }
     src.buffer = buffers.get(name)
+    src.playbackRate.value = held ? 0 : 1
     if (!envelope) {
       envelope = ctx.createAnalyser()
       envelope.fftSize = 512
@@ -178,7 +201,7 @@ export async function say(id, complete) {
     src.onended = () => {
       if (ticket === serial) {
         activeSpeech = null
-        complete?.()
+        complete?.(true)
       }
     }
     activeSpeech = src

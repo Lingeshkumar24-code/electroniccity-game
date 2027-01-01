@@ -28,10 +28,18 @@
       <section class="splash">
         <div class="kicker"><b class="stripes"></b> ELECTRONIC CITY <span>/</span> BENGALURU</div>
         <h1>MONSOON<br /><strong>DRIVE</strong></h1>
+        <div id="filmTitle">
+          <small>Monsoon Drive &nbsp; / &nbsp; An interactive short</small>
+          <div lang="ta">ஒரு நிமிடம்</div>
+          <b>One Minute</b>
+        </div>
         <div class="modes">
           <button id="story" class="gold">
             <i data-lucide="play" fill="currentColor"></i><span>Story Mode</span
             ><i data-lucide="chevron-right"></i>
+          </button>
+          <button id="tamil">
+            <i data-lucide="film"></i><span>Tamil Cinema</span><i data-lucide="chevron-right"></i>
           </button>
           <button id="free"><i data-lucide="compass"></i>Free Roam<i data-lucide="chevron-right"></i></button>
         </div>
@@ -77,6 +85,49 @@
       <button id="boost" class="round" aria-label="Sprint or brake"><i data-lucide="footprints"></i></button>
     </section>
     <div id="layer" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+    <section id="cinema" hidden aria-label="One Minute, an interactive Tamil short film">
+      <div id="filmTop">
+        <div><small id="location"></small><span id="when"></span></div>
+        <select id="chooseScene" aria-label="Jump to a scene">
+          <option value="" selected disabled>Scenes</option>
+          <option value="0">1 · The tea stall</option>
+          <option value="8">2 · The recording</option>
+          <option value="13">3 · Closing time</option>
+          <option value="22">4 · On air</option>
+          <option value="27">5 · The platform</option>
+          <option value="33">6 · The silence</option>
+        </select>
+        <button id="filmSound">Sound on</button>
+        <button id="exitFilm" aria-label="Close film"><i data-lucide="x"></i></button>
+      </div>
+      <div id="filmBottom">
+        <div id="captions" aria-live="polite">
+          <small id="speaker"></small>
+          <div id="words" lang="ta"></div>
+          <div id="translation"></div>
+        </div>
+        <div id="filmControls">
+          <button id="previous" aria-label="Previous line"><i data-lucide="chevron-left"></i></button>
+          <button id="replayLine" aria-label="Replay line"><i data-lucide="rotate-ccw"></i></button>
+          <button id="hold">Ⅱ Pause</button>
+          <button id="next">Next <i data-lucide="chevron-right"></i></button>
+        </div>
+        <div id="paths" hidden>
+          <button id="walk"><span lang="ta">சேர்ந்து நடப்போம்</span>Ask her to walk with you</button>
+          <button id="farewell"><span lang="ta">விடை கொடு</span>Say goodbye</button>
+        </div>
+        <div id="filmEnd" hidden>
+          <small>One minute &nbsp; / &nbsp; The end</small>
+          <div lang="ta" id="lastTitle"></div>
+          <div id="lastEn"></div>
+          <div>
+            <button id="other">Other ending</button><button id="again">Replay</button
+            ><button id="endClose">Main menu</button>
+          </div>
+        </div>
+      </div>
+      <div id="filmMeter"></div>
+    </section>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
