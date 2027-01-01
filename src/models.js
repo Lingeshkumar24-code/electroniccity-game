@@ -173,8 +173,8 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     const curl = oval(
       head,
       skull,
-      side * 0.13,
-      0.23 - side * side * 0.109,
+      side * (id === 0 ? 0.108 : 0.13),
+      0.23 - side * side * (id === 0 ? 0.143 : 0.109),
       -0.011 + 0.008 * Math.cos(j),
       0.034,
       0.039,
@@ -271,6 +271,10 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       [0, 0.095, 0.101],
       [0.042, 0.084, 0.072],
     ])
+    if (id === 0) {
+      leg.scale.x = 1.075
+      leg.scale.z = 1.05
+    }
     const knee = joint(leg, 0, -0.417, 0)
     knees.push(knee)
     loft(knee, pants, [
@@ -298,6 +302,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   head.scale.setScalar(1.052)
   batch(body)
   if (female) root.scale.set(0.79, 0.94, 0.88)
+  Object.assign(root.userData, { legs, knees, feet })
   root.userData.head = head
   root.userData.body = body
   root.userData.arms = arms
@@ -306,15 +311,15 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     if (c.isMesh) c.castShadow = true
   })
   root.userData.pose = (t, stride, amount, run, voice = 0, sit = false, driving = false, mood = 0) => {
-    animate?.(t, voice, mood)
+    animate?.(t, voice, mood, root.userData.round, root.userData.gaze)
     const breath = Math.sin(t * 1.92)
     const sway = Math.cos(stride) * amount
-    const bounce = 1 - Math.abs(Math.sin(stride))
+    const bounce = 0.5 - 0.5 * Math.cos(stride * 2 - 0.24)
     body.position.y = sit ? 0.505 : 0.915 + breath * 0.004 + (bounce * (run ? 0.071 : 0.031) - 0.022) * amount
-    body.position.x = 0.016 * sway + 0.005 * Math.sin(t * 1.5) * (1 - amount)
+    body.position.x = 0.025 * sway + 0.005 * Math.sin(t * 1.5) * (1 - amount)
     body.rotation.set(
       sit ? 0.08 : amount * (run ? 0.19 : 0.055) + 0.012 * breath,
-      Math.sin(stride) * amount * 0.135,
+      Math.cos(stride - 0.25) * amount * 0.124,
       -0.029 * sway + 0.012 * breath,
     )
     head.rotation.set(
@@ -330,7 +335,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
         contact = run ? 0.38 : 0.56
       const phase = cycle < contact ? cycle / contact : (cycle - contact) / (1 - contact)
       const swing = cycle >= contact
-      const reach = (run ? 0.405 : 0.336) * amount
+      const reach = (run ? 0.412 : 0.356) * amount
       const z = swing ? -reach * Math.cos(phase * Math.PI) : reach * (1 - 2 * phase)
       const lift = swing ? Math.sin(Math.PI * phase) * amount * (run ? 0.32 : 0.133) : 0
       const h = body.position.y - 0.11 - lift
@@ -338,18 +343,23 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
         T.MathUtils.clamp((h * h + z * z - 0.417 ** 2 - 0.4 ** 2) / (2 * 0.417 * 0.4), -0.998, 0.999),
       )
       const hip = -Math.atan2(z, h) - Math.atan2(0.4 * Math.sin(flex), 0.417 + 0.4 * Math.cos(flex))
+      legs[i].rotation.y = legs[i].rotation.z = 0
       legs[i].rotation.x = sit ? -1.52 : hip
       knees[i].rotation.x = sit ? 1.53 : flex
       legs[i].position.y = body.position.y - 0.017
-      feet[i].rotation.x = sit ? 0 : -hip - flex + lift * 2
-      const armSwing = Math.cos(a - 0.22) * amount
+      const roll = swing
+        ? lift * (run ? 2.4 : 1.84)
+        : amount * (0.23 * Math.pow(phase, 6) - 0.14 * Math.pow(1 - phase, 6))
+      feet[i].rotation.x = sit ? 0 : -hip - flex + roll
+      const armSwing = Math.cos(a - 0.32) * amount
       const press = Math.sin(t * 6 + i * 4) * 0.026 + Math.sin(t * 9 + i * 3) * 0.012
       arms[i].rotation.x = sit
         ? driving
           ? -0.42
           : -0.58 + press
-        : armSwing * (run ? 0.8 : 0.47) + 0.117 + amount * 0.21 + side * 0.02 * breath
+        : armSwing * (run ? 0.86 : 0.44) + 0.082 + amount * (run ? 0.37 : 0.14) + side * 0.02 * breath
       arms[i].rotation.z = side * (sit ? -0.063 : 0.102 + 0.022 * breath + 0.052 * amount)
+      elbows[i].rotation.z = 0
       elbows[i].rotation.y = sit && !driving ? -side * 0.18 : 0
       elbows[i].rotation.x = sit
         ? driving

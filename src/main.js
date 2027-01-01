@@ -349,39 +349,70 @@ async function start(m) {
   }
 }
 function filmLink() {
-  document.body.classList.toggle('premiere', location.hash === '#tamil')
-  $('#tamil span').textContent = location.hash === '#tamil' ? 'Enter the story' : 'Iru Vaanam Oru Idhayam'
+  document.title = ['#tamil', '#again'].includes(location.hash)
+    ? 'Meendum Mudhal Murai · The Days Without You'
+    : 'Monsoon Drive · Electronic City'
+  document.body.classList.toggle('premiere', ['#tamil', '#again'].includes(location.hash))
+  $('#tamil span').textContent = ['#tamil', '#again'].includes(location.hash)
+    ? 'Choose language'
+    : 'Meendum Mudhal Murai'
 }
 filmLink()
 window.addEventListener('hashchange', filmLink)
-$('#tamil').onclick = async () => {
-  mode = 'cinema'
-  $('#home').hidden = true
-  $('#loading').hidden = false
-  $('#loading h2').textContent = 'Iru Vaanam Oru Idhayam'
-  $('#loading span').textContent = 'Loading the film…'
-  enable(prefs.audio, prefs.volume)
-  const leave = () => {
-    mode = ''
-    $('#home').hidden = false
-    sync()
-    ambience(0.72, null)
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drizzle)
-  }
+const language = $('#language')
+$('#langBack').onclick = () => language.close()
+$('#tamil').onclick = () => {
+  let save
   try {
-    const { premiere } = await import('./cinema')
-    await premiere(prefs, leave)
-  } catch (err) {
-    console.error(err)
-    $('#cinema').hidden = true
-    leave()
-    notify('Could not load the film. Check WebGL 2 and reload.')
-  } finally {
-    $('#loading').hidden = true
-    $('#loading h2').textContent = 'Entering Electronic City'
-    $('#loading span').textContent = 'Loading streets…'
+    save = JSON.parse(localStorage.getItem('again-v1'))
+  } catch {}
+  const choice = $('#saveChoice')
+  choice.hidden = !save || save.finished
+  if (!choice.hidden) {
+    choice.innerHTML =
+      '<label><input id="resumeSave" type="checkbox" checked> Continue from scene ' +
+      (Number(save.chapter) + 1) +
+      '</label>'
   }
+  language.showModal()
 }
+for (const el of document.querySelectorAll('#editions button'))
+  el.onclick = async () => {
+    const edition = {
+      language: el.dataset.lang,
+      quality: $('#ultra').checked,
+      subtitle: $('#subs').checked,
+      interactive: $('#interactive').checked,
+      resume: !!$('#resumeSave')?.checked && !$('#saveChoice').hidden,
+    }
+    language.close()
+    mode = 'cinema'
+    $('#home').hidden = true
+    $('#loading').hidden = false
+    $('#loading h2').textContent = 'Meendum Mudhal Murai'
+    $('#loading span').textContent = 'Loading the film…'
+    enable(prefs.audio, prefs.volume)
+    const leave = () => {
+      mode = ''
+      $('#home').hidden = false
+      sync()
+      ambience(0.72, null)
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drizzle)
+    }
+    try {
+      const { premiere } = await import('./cinema')
+      await premiere(prefs, leave, edition)
+    } catch (err) {
+      console.error(err)
+      $('#cinema').hidden = true
+      leave()
+      notify('Could not load the film. Check WebGL 2 and reload.')
+    } finally {
+      $('#loading').hidden = true
+      $('#loading h2').textContent = 'Entering Electronic City'
+      $('#loading span').textContent = 'Loading streets…'
+    }
+  }
 $('#story').onclick = () => start('story')
 $('#free').onclick = () => start('free')
 function weather() {
@@ -520,7 +551,7 @@ function talk(i) {
   advance()
 }
 window.addEventListener('keydown', (e) => {
-  if (mode === 'cinema' || e.repeat || !$('#loading').hidden) return
+  if ($('#language').open || mode === 'cinema' || e.repeat || !$('#loading').hidden) return
   if (e.code === 'Escape') {
     if (dialog) back()
     else if (mode && game) pause()

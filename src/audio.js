@@ -62,7 +62,7 @@ function mix(name, volume, pitch = 1, side = 0) {
   const track = loops.get(name)
   if (!track) return
   const t = ctx.currentTime
-  track.gain.gain.setTargetAtTime(volume, t, 0.085)
+  track.gain.gain.setTargetAtTime(volume, t, name.startsWith('score') ? 0.56 : 0.085)
   track.pan.pan.setTargetAtTime(clamp(side, -1, 1), t, 0.095)
   track.source.playbackRate.setTargetAtTime(pitch, t, 0.125)
 }
@@ -135,7 +135,7 @@ export function ambience(wet, speed, world) {
     lastStorm = time + Math.random() * 28
   }
   const gym = point({ x: -88, z: -40 })
-  if (gym.dist < 14 && time - lastWeight > 9) {
+  if (!world.valley && gym.dist < 14 && time - lastWeight > 9) {
     play('weights', 0.46 * cabin * (1 - gym.dist / 14), 0.92 + Math.random() * 0.15, gym.pan)
     lastWeight = time + Math.random() * 5
   }
@@ -146,7 +146,10 @@ let activeSpeech,
   serial = 0,
   envelope,
   levelNow = 0
-const samples = new Float32Array(512)
+const samples = new Float32Array(512),
+  bands = new Uint8Array(256)
+let rounded = 0
+export const lipRounding = () => rounded
 export function stopLine() {
   serial++
   if (activeSpeech) {
@@ -154,7 +157,7 @@ export function stopLine() {
     activeSpeech.stop()
     activeSpeech = null
   }
-  levelNow = 0
+  levelNow = rounded = 0
 }
 const pending = new Map()
 export function prepareSound(name) {
@@ -190,6 +193,7 @@ export async function say(id, complete, language = 'kn', rate = 1) {
     if (!envelope) {
       envelope = ctx.createAnalyser()
       envelope.fftSize = 512
+      envelope.smoothingTimeConstant = 0.37
       envelope.connect(master)
     }
     src.connect(envelope)
@@ -207,8 +211,19 @@ export async function say(id, complete, language = 'kn', rate = 1) {
   }
 }
 export function mouth() {
-  if (!activeSpeech) return 0
+  if (!activeSpeech) {
+    rounded = 0
+    return 0
+  }
   envelope.getFloatTimeDomainData(samples)
+  // Low-frequency energy relative to upper formants gives a coarse round/spread cue.
+  envelope.getByteFrequencyData(bands)
+  let low = 0,
+    high = 0
+  for (let i = 3; i <= 9; i++) low += bands[i]
+  for (let i = 16; i < 37; i++) high += bands[i]
+  const shape = clamp((low / 7 - high / 21 - 32) / 54, -0.55, 1)
+  rounded += (shape - rounded) * 0.44
   let sum = 0
   for (const s of samples) sum += s * s
   const desired = Math.min(1, Math.sqrt(sum / samples.length) * 4.6)
@@ -216,12 +231,18 @@ export function mouth() {
   return levelNow
 }
 
-let music = false
-export async function festival(active) {
-  music = active
-  if (active && ctx) {
-    await prepareSound('festival')
-    if (buffers.has('festival') && !loops.has('festival')) loops.set('festival', channel('festival', true))
-  }
-  mix('festival', music ? 0.19 : 0)
+let current = ''
+export async function score(cue) {
+  if (current && current === 'score' + cue && loops.has(current)) return
+  current = cue ? 'score' + cue : ''
+  for (const song of ['scoretea', 'scoretime', 'scorereset']) mix(song, 0)
+  if (!current || !ctx) return
+  const name = current
+  await prepareSound(name)
+  if (name !== current || !buffers.has(name)) return
+  if (!loops.has(name)) loops.set(name, channel(name, true))
+  mix(name, 0.23)
+}
+export function pauseLine(flag, rate = 1) {
+  if (activeSpeech) activeSpeech.playbackRate.value = flag ? 0 : rate
 }

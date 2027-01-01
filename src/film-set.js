@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { human, group, paint, box, mesh, cyl, batch } from './models'
-import { mouth } from './audio'
+import { mouth, lipRounding } from './audio'
 
 function art(w, h, draw) {
   const canvas = document.createElement('canvas')
@@ -16,7 +16,7 @@ function panel(parent, mat, x, y, z, w, h) {
 }
 
 import leads from './leads.json'
-import { sites } from './heart'
+import { drone, roadBike } from './props'
 import { createValley } from './valley'
 function lettering(text, color, bg) {
   return art(768, 156, (c) => {
@@ -186,14 +186,24 @@ export async function createSet(host) {
   scene.background = new T.Color(0x111d2d)
 
   const load = async (name) => new T.TextureLoader().loadAsync(window.gameFiles?.[name] || './' + name)
-  const [portrait, background] = await Promise.all([load('leads.webp'), load('valley.webp')])
+  const [portrait, background, years, city] = await Promise.all([
+    load('leads.webp'),
+    load('valley.webp'),
+    load('years.webp'),
+    load('bengaluru.webp'),
+  ])
   portrait.userData.leads = leads
   portrait.colorSpace = T.SRGBColorSpace
   const people = {}
   for (const [name, id, color] of [
-    ['you', 0, 0x364051],
+    ['you', 0, 0x484854],
     ['b', 1, 0xf2d8b6],
     ['k', 3, 0x12405a],
+    ['ar', 2, 0x7b3840],
+    ['v', 2, 0x304b4e],
+    ['j', 0, 0x6a4c3a],
+    ['d', 1, 0xbb7d52],
+    ['n', 3, 0x497967],
     ['m', 2, 0xcd9059],
     ['r', 2, 0x43506f],
     ['s', 1, 0x9b3836],
@@ -204,21 +214,56 @@ export async function createSet(host) {
     const lead = name === 'b' || name === 'k'
     const actor = human(scene, lead ? portrait : cast, id, color, true)
     if (lead) dress(actor, id)
+    if (name === 'you') {
+      const body = actor.userData.body
+      cable(
+        body,
+        [
+          [-0.081, 0.583, 0.006],
+          [-0.081, 0.57, 0.06],
+          [-0.073, 0.54, 0.122],
+          [-0.041, 0.49, 0.15],
+          [0, 0.467, 0.155],
+          [0.041, 0.49, 0.15],
+          [0.073, 0.54, 0.122],
+          [0.081, 0.57, 0.06],
+          [0.081, 0.583, 0.006],
+        ],
+        new T.MeshStandardMaterial({ color: 0xf1d995, roughness: 0.23, metalness: 0.36 }),
+        0.002,
+      )
+      const wrist = actor.userData.elbows[0]
+      cyl(wrist, 0x15191e, 0, -0.237, 0, 0.039, 0.036, 24)
+      cyl(wrist, 0xb4ad96, -0.037, -0.237, 0, 0.023, 0.007, 24).rotation.z = Math.PI / 2
+      cyl(wrist, 0x12151a, -0.042, -0.237, 0, 0.02, 0.004, 24).rotation.z = Math.PI / 2
+    }
+    if (name === 'ar' || name === 'b') {
+      const phone = group(actor.userData.head, 0.116, 0.059, 0.022)
+      box(phone, 0x191b22, 0, 0, 0, 0.014, 0.147, 0.073, 0.005)
+      box(phone, 0x777a81, 0.007, 0.034, -0.013, 0.004, 0.045, 0.029)
+      for (const dy of [0.024, 0.043])
+        cyl(phone, 0x141617, 0.009, dy, -0.013, 0.007, 0.004, 12).rotation.z = Math.PI / 2
+      phone.rotation.x = -0.35
+      actor.userData.phone = phone
+      phone.visible = false
+    }
     if (name === 'p') actor.scale.multiplyScalar(0.94)
+    if (actor.userData.cans) actor.userData.cans.visible = false
     people[name] = actor
   }
-  const outdoor = createValley(people, renderer, lettering)
+  const outdoor = createValley(people, renderer, lettering, software)
+  outdoor.walls(load).catch(() => {})
   Promise.all([load('asphalt.jpg'), load('sky.webp')])
     .then(([road, sky]) => outdoor.surfaces(road, sky))
     .catch(() => {})
 
   const sky = Array.from(
-    { length: 12 },
+    { length: 36 },
     (_, i) =>
       art(768, 340, (c) => {
-        c.filter = i > 5 ? 'blur(3px)' : 'blur(0.6px)'
+        c.filter = i >= 18 ? 'blur(2.5px)' : 'blur(.45px)'
         c.drawImage(
-          background.image,
+          i % 18 >= 12 ? city.image : i % 18 >= 6 ? years.image : background.image,
           (i % 2) * 768 + 3,
           Math.floor((i % 6) / 2) * 341 + 4,
           762,
@@ -251,25 +296,6 @@ export async function createSet(host) {
     )
   }
   batch(umbrella)
-  const flower = group(scene, 0.17, 1.28, 0.23)
-  cyl(flower, 0x395424, 0, -0.1, 0, 0.004, 0.22)
-  for (let i = 0; i < 13; i++)
-    mesh(
-      flower,
-      new T.SphereGeometry(0.027, 9, 7),
-      i % 2 ? 0xff9051 : 0xffca33,
-      0.022 * Math.cos(i),
-      0.023 * Math.sin(i),
-      i * 0.002,
-    )
-  const radio = group(scene, 0.69, 1.17, 0.4)
-  box(radio, 0x67301d, 0, 0, 0, 0.45, 0.28, 0.15, 0.018)
-  box(radio, 0x221b1b, 0, 0, 0.078, 0.41, 0.24, 0.01)
-  box(radio, paint(0xffc254, false), 0.09, 0.048, 0.086, 0.17, 0.062, 0.009)
-  for (let i = 0; i < 14; i++) box(radio, 0xb9a386, -0.176 + i * 0.012, 0, 0.09, 0.005, 0.193, 0.006)
-  for (let i = 0; i < 2; i++)
-    cyl(radio, 0xc4a075, 0.055 + i * 0.07, -0.04, 0.097, 0.027, 0.025, 20).rotation.x = Math.PI / 2
-  batch(radio)
   const warm = new T.DirectionalLight(0xffdec0, 2.16)
   warm.position.set(-2, 3, 4)
   const rim = new T.DirectionalLight(0xffb96e, 4.65)
@@ -277,7 +303,6 @@ export async function createSet(host) {
   const fill = new T.HemisphereLight(0xcadfff, 0xeca195, 1.32)
   scene.add(warm, rim, fill)
   const cafe = group(scene),
-    studio = group(scene),
     platform = group(scene)
   const iron = 0x213340,
     brass = 0xa47042,
@@ -296,7 +321,6 @@ export async function createSet(host) {
   )
   for (let i = -2; i <= 2; i++) {
     box(cafe, iron, i * 1.77, 1.5, -2.35, 0.07, 3, 0.07)
-    box(studio, iron, i * 1.38, 1.5, -1.23, 0.055, 3, 0.09)
     box(platform, iron, i * 1.91 + 0.82, 1.5, -2.1, 0.13, 3, 0.13)
   }
   for (const set of [cafe, platform]) {
@@ -318,24 +342,57 @@ export async function createSet(host) {
   box(cafe, paint(0xff5544, false), 0, 1.068, 0.408, 0.03, 0.007, 0.003)
   box(platform, 0x141f35, 0, 2.38, -2, 7, 0.44, 0.17)
   box(platform, lit, 0, 2.147, -1.92, 7, 0.02, 0.05)
-  panel(platform, lettering('MALAIYUR', '#ffcf51', '#141f35'), -0.14, 2.375, -1.906, 1.77, 0.36)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 20; i++)
-      box(studio, i % 2 ? 0x723c2a : 0x482e27, s * (0.72 + i * 0.085), 1.45, -1.15, 0.071, 3.6, 0.22)
-    box(studio, lit, s * 0.75, 1.56, -1.017, 0.018, 2.6, 0.022)
+  panel(platform, lettering('ALLIANCE UNIVERSITY', '#ffcf51', '#141f35'), -0.14, 2.375, -1.906, 1.77, 0.36)
+  for (const set of [cafe, platform]) batch(set)
+  const stone = group(scene)
+  const gem = mesh(
+    stone,
+    new T.OctahedronGeometry(0.095, 0),
+    new T.MeshStandardMaterial({
+      color: 0x72ecff,
+      emissive: 0x1185b4,
+      flatShading: true,
+      metalness: 0.45,
+      roughness: 0.29,
+    }),
+  )
+  gem.scale.y = 1.56
+  const aura = new T.PointLight(0x6befff, 1.1, 1.53)
+  stone.add(aura)
+  const ring = mesh(stone, new T.TorusGeometry(0.145, 0.003, 6, 46), paint(0x83ebff, false))
+  const cup = group(scene)
+  cyl(cup, 0xf4e1c5, 0, 0, 0, 0.041, 0.106, 24, 0.065)
+  mesh(cup, new T.TorusGeometry(0.032, 0.007, 8, 18), 0xf4e1c5, 0.056, 0, 0)
+  cyl(cup, 0x572f18, 0, 0.051, 0, 0.059, 0.003, 24)
+  const bike = roadBike(scene)
+  const bots = [drone(scene), drone(scene), drone(scene)]
+  const flash = new T.PointLight(0xff8a30, 0, 9)
+  flash.position.set(-1, 2, 1)
+  scene.add(flash)
+  const lightTrail = group(scene)
+  for (let i = 0; i < 26; i++) {
+    const b = mesh(
+      lightTrail,
+      new T.SphereGeometry(0.02 + (i % 4) * 0.013, 8, 8),
+      paint(i % 2 ? 0xf6ce93 : 0x8bb9d1, false),
+      (i % 2 ? 1 : -1) * (1.5 + (i % 4)),
+      1.1 + (i % 6) * 0.31,
+      -i * 0.39,
+    )
   }
-  box(studio, iron, 0, 1.035, 0.403, 3, 0.117, 0.36)
-  box(studio, 0x311a23, 0, 1.98, -1.11, 0.79, 0.216, 0.17, 0.018)
-  panel(studio, lettering('ON AIR', '#ff7e72', '#52131b'), 0, 1.98, -1.019, 0.766, 0.173)
-  for (const s of [-1, 1]) {
-    const x = s * 0.22
-    cyl(studio, iron, x, 1.11, 0.28, 0.09, 0.034)
-    cyl(studio, iron, x, 1.22, 0.28, 0.012, 0.212)
-    cyl(studio, iron, x, 1.36, 0.28, 0.037, 0.132, 24)
-    for (let i = 0; i < 9; i++) cyl(studio, brass, x, 1.365 + i * 0.008, 0.038, 0.003, 20)
-    box(studio, lit, x, 1.337, 0.319, 0.014, 0.008, 0.004)
+  const tear = []
+  for (const id of ['you', 'k']) {
+    const drop = mesh(
+      people[id].userData.head,
+      new T.SphereGeometry(0.0025, 10, 8),
+      new T.MeshStandardMaterial({ color: 0xfff6ed, roughness: 0.08, transparent: true, opacity: 0.54 }),
+      0.038,
+      0.111,
+      0.08,
+    )
+    drop.scale.y = 1.85
+    tear.push(drop)
   }
-  for (const set of [cafe, studio, platform]) batch(set)
   const rainGeo = new T.BufferGeometry(),
     drops = new Float32Array(600 * 6)
   for (let i = 0; i < drops.length; i += 6) {
@@ -360,31 +417,104 @@ export async function createSet(host) {
     width,
     height,
     walking = false
-  function take(next, place, wet) {
+  let ultra = false,
+    action = null
+  function take(next) {
     walking = false
+    action = null
     info = next
     speaker = info.character
     age = 0
-    const broadcast = info.clip === 'a3'
-    studio.visible = place === 1 || place === 10
-    platform.visible = place === 6 || place === 8
-    cafe.visible = radio.visible = place === 0
-    umbrella.visible = wet && speaker === 'b'
-    flower.visible = info.action === 'flower'
-    rain.visible = wet && !studio.visible
-    const wide = /^[a-o]1$/.test(info.clip) && !['b1', 'g1', 'm1', 'l1'].includes(info.clip)
-    scene.background = sky[sites[place][3] + (wide ? 0 : 6)]
-    people.k.userData.cans.visible = studio.visible || place === 5
-    info.shoulder = !wide && !studio.visible && !cafe.visible && /^(f2|g2|i2|j2|k2|l2|n2)$/.test(info.clip)
-    warm.color.set(wet ? 0xe2ebff : 0xffe6ce)
-    rim.color.set(wet ? 0xa8daff : 0xffb276)
+    const { chapter: c, line, clip, wet } = info
+    const backgroundIndex =
+      c === 8 && speaker === 'ar' ? 17 : [12, 6, 7, 13, 8, 9, 14, 3, 8, 10, 11, 6, 17, 15, 6, 16, 17][c]
+    info.embrace = [11, 52, 57].includes(clip)
+    info.ride = clip === 23 || clip === 45
+    info.prayer = c === 9 && clip <= 34
+    info.pair =
+      c === 8 || (c === 16 && line < 2)
+        ? ['ar', 'b']
+        : c < 4 || c === 10 || c === 11 || (c === 14 && line < 2)
+          ? ['you', 'ar']
+          : ['you', 'k']
+    info.wide =
+      (line === 0 && c !== 8) ||
+      info.embrace ||
+      info.ride ||
+      [4, 21, 27, 36, 38, 43, 54, 62, 65, 66].includes(clip)
+    info.shoulder = c !== 15 && !info.wide && [13, 19, 24, 34, 46, 55, 60].includes(clip)
+    scene.background = sky[backgroundIndex + (info.wide ? 0 : 18)]
+    cafe.visible = (c === 0 || c === 12 || c === 16) && !info.ride
+    platform.visible = c === 15
+    umbrella.visible = c === 15
+    umbrella.position.set(-0.08, 1.84, 0.16)
+    stone.visible = c === 1 || c === 11 || clip === 54
+    stone.position.set(0, 1.28, 0.19)
+    cup.visible = clip === 11
+    rain.visible = wet && c !== 4
+    warm.color.set([1, 10, 11, 14].includes(c) ? 0xb1dfff : 0xffe1c4)
+    rim.color.set(wet ? 0x71bfee : 0xffb276)
+    fill.intensity = info.emotion === 'concern' ? 1.28 : 1.45
+    lightTrail.visible = bike.visible = info.ride
+    bike.position.set(0, 0.01, 0)
     for (const [id, actor] of Object.entries(people)) {
       scene.add(actor)
-      actor.visible =
-        !broadcast && (id === speaker || (id === 'you' && (wide || info.shoulder) && !studio.visible))
+      if (actor.userData.phone) actor.userData.phone.visible = c === 8
+      actor.visible = info.pair.includes(id) && (id === speaker || info.wide || info.shoulder || c === 15)
       actor.position.set(0, 0, 0)
     }
-    info.wide = wide && !studio.visible
+    for (const b of bots) b.visible = c === 10 && info.wide
+    tear[0].visible = clip === 52 || clip === 51
+    tear[1].visible = [11, 55, 57, 60].includes(clip)
+    if (c === 16 && line >= 2) {
+      people.ar.visible = people.b.visible = true
+      people.ar.position.set(-1.31, 0, -1.73)
+      people.b.position.set(-0.71, 0, -1.66)
+    }
+    if (c === 0 && line === 0) {
+      let n = 0
+      for (const id of ['v', 'r', 's', 'a', 'me', 'd', 'n', 'p', 'j']) {
+        const actor = people[id]
+        actor.visible = true
+        actor.position.set((n - 4) * 0.59 + (n < 4 ? -0.32 : 0.32), 0, -1.56 - 0.29 * (n % 2))
+        n++
+      }
+    }
+  }
+  function combat(onHit) {
+    walking = false
+    for (const item of [cafe, platform, umbrella, stone, cup, lightTrail, bike]) item.visible = false
+    rain.visible = true
+    action = { onHit, health: 3, remaining: 3, cool: 0, clock: 0 }
+    for (const actor of Object.values(people)) actor.visible = false
+    for (const b of bots) b.visible = true
+    scene.background = sky[11]
+  }
+  function fire(x, y) {
+    if (!action || action.cool > 0) return
+    const ray = new T.Raycaster()
+    const rect = renderer.domElement.getBoundingClientRect()
+    ray.setFromCamera(
+      new T.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2),
+      camera,
+    )
+    let hit = null,
+      min = 1
+    for (const bot of bots) {
+      if (!bot.visible) continue
+      const d = ray.ray.distanceToPoint(bot.position)
+      if (d < 0.76 && d < min) {
+        min = d
+        hit = bot
+      }
+    }
+    action.cool = 0.18
+    flash.intensity = 6
+    if (hit) {
+      hit.visible = false
+      action.remaining--
+    }
+    action.onHit(action.remaining, action.health, !!hit)
   }
   function frame(now) {
     if (paused && width === innerWidth && height === innerHeight) {
@@ -395,7 +525,9 @@ export async function createSet(host) {
       width = innerWidth
       height = innerHeight
       renderer.setPixelRatio(
-        Math.min(devicePixelRatio, 1.6, (software ? 860 : 1580) / Math.max(width, height)),
+        ultra
+          ? Math.min(3840 / Math.max(width, height), 2160 / Math.min(width, height))
+          : Math.min(devicePixelRatio, 1.85, (software ? 800 : 2048) / Math.max(width, height)),
       )
       renderer.setSize(width, height)
       camera.aspect = width / height
@@ -419,65 +551,6 @@ export async function createSet(host) {
       soft = info.intensity > 0.62,
       half = 0.374,
       level = mouth()
-    if (info.clip === 'a3') {
-      const q = Math.min(1, age / 4)
-      camera.position.set(0.14 + q * 0.41, 1.48, 0.4 + 1.82 - q * 0.88)
-      camera.lookAt(0.68, 1.12, 0.4)
-      renderer.render(scene, camera)
-      return
-    }
-    for (const actor of Object.values(people)) {
-      if (!actor.visible) continue
-      if (actor === people.you && info.shoulder && narrow) {
-        actor.position.set(9, 0, 0)
-        continue
-      }
-      const right = actor === people[speaker],
-        sign = right ? -1 : 1,
-        speaking = actor === people[speaker],
-        voice = speaking ? level : 0
-      const local = time + (right ? 2 : 0)
-      const { pose, head, body, arms, elbows } = actor.userData
-      const mood = info.emotion === 'concern' ? 0.92 : soft ? 0.27 : 0
-      pose(local, 0, 0, false, voice, false, false, mood)
-      if (actor.userData.strands) actor.userData.strands.rotation.x = 0.028 * Math.sin(local * 2.2)
-      if (actor.userData.braid) {
-        actor.userData.braid.rotation.z = 0.054 * Math.sin(time * 2)
-        actor.userData.shawl.rotation.z = 0.018 * Math.sin(time * 2.8)
-      }
-      if (speaking && info.gaze !== 'Lingesh') head.rotation.y += 0.22 * Math.max(0, 1 - age / 2)
-      actor.position.set(-sign * half, 0, 0)
-      actor.rotation.y = sign * (wide ? 0.685 : 0.408) + 0.028 * Math.sin(local * 1.37)
-      const dip = soft && !speaking ? 0.085 : 0
-      head.rotation.x +=
-        dip +
-        mood * 0.086 * (0.5 + 0.5 * Math.sin(age * 1.5)) +
-        (right ? -0.059 : 0.038) +
-        Math.sin(local * 2.3) * 0.017
-      head.rotation.y += sign * (wide ? 0.095 : 0.054)
-      head.rotation.z += sign * (soft ? 0.045 : 0.011)
-      body.rotation.x += soft ? 0.03 : 0
-      const gesture = speaking && !soft ? 0.192 * Math.sin(Math.min(1, age / 2.3) * Math.PI) : 0
-      const index = right ? 0 : 1
-      arms[index].rotation.x -= 0.164 + gesture
-      elbows[index].rotation.x -= 0.39 + gesture * 3 + voice * 0.12
-      elbows[index].rotation.y = sign * -0.25
-      if (speaking && umbrella.visible) {
-        arms[1].rotation.x = -0.14
-        elbows[1].rotation.x = -2.47
-        elbows[1].rotation.y = 0.12
-      }
-      if (speaking && flower.visible) {
-        arms[0].rotation.x = -0.26
-        elbows[0].rotation.x = -1.72
-        flower.position.set(0.06, 1.28, 0.244)
-      }
-    }
-    if (info.shoulder && !narrow) {
-      people.you.position.set(-0.491, 0, 0.36)
-      people.you.rotation.y = 2.06
-    }
-    spoon.rotation.z = 0.23 + 0.14 * Math.exp(-age * 2) * Math.sin(age * 19)
     if (rain.visible) {
       for (let i = 0; i < drops.length; i += 6) {
         drops[i + 1] -= dt * 3.5
@@ -488,22 +561,183 @@ export async function createSet(host) {
       }
       rainGeo.attributes.position.needsUpdate = true
     }
-    const side = 1
+    flash.intensity = Math.max(0, flash.intensity - dt * 16)
+    if (info.chapter === 2 && age < 0.45) flash.intensity = 3 * (0.5 + 0.5 * Math.sin(age * 35))
+    if (action) {
+      camera.position.set(0, 1.56, 5.65)
+      camera.lookAt(0, 1.56, 0)
+      action.clock += dt
+      action.cool = Math.max(0, action.cool - dt)
+      if (action.clock > 6.2 && action.remaining > 0 && action.health > 0) {
+        action.clock = 0
+        action.health--
+        flash.intensity = 8
+        action.onHit(action.remaining, action.health, false)
+      }
+    }
+    bots.forEach((bot, j) => {
+      bot.userData.spin(time)
+      bot.position.set(
+        (j - 1) * (action ? Math.min(2.42, aspect * 1.02) : 1.5) + 0.21 * Math.sin(time * 2 + j),
+        action ? 1.51 + 0.66 * Math.sin(time * 1.7 + j * 2) : 1.89 + 0.36 * Math.cos(time * 2 + j),
+        action ? -1.75 + action.clock * 0.23 : -3,
+      )
+      bot.rotation.z = 0.16 * Math.sin(j + time * 1.9)
+      bot.scale.setScalar(action && narrow ? 0.51 : 1)
+    })
+    if (action) {
+      renderer.render(scene, camera)
+      return
+    }
+    const [left, rightId] = info.pair
+    const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1)
+    const embrace = info.embrace ? smooth((age - 0.34) / 1.43) : 0
+    const shift = info.clip === 11 ? 0.81 * (1 - smooth(age / 1.35)) : 0
+    gem.rotation.y = time * 1.67
+    ring.rotation.set(time * 0.72, time * 0.9, 0.31)
+    stone.position.y = 1.27 + 0.036 * Math.sin(time * 2)
+    cup.position.set(0.85 - 0.23 * Math.min(1, age), 1.31 - 3.9 * age * age, 0.42)
+    cup.rotation.z = age * 5
+    tear.forEach((d, i) => {
+      const f = smooth((age - 0.65) / 2.25)
+      d.position.set(i ? 0.042 : 0.048, 0.113 - 0.046 * f, 0.081 - 0.01 * f)
+    })
+    bike.rotation.y = -0.79
+    bike.rotation.z = 0.026 * Math.sin(time * 1.6)
+    bike.userData.roll(dt * 6)
+    lightTrail.position.z = (time * 5) % 3
+    for (const [id, actor] of Object.entries(people)) {
+      if (!actor.visible) continue
+      const extra = !info.pair.includes(id)
+      if (extra) {
+        actor.userData.pose(time + actor.position.x, 0, 0, false)
+        actor.rotation.y =
+          (Math.sin(actor.position.x * 4) > 0 ? 1 : -1) * 1.13 + 0.07 * Math.sin(time + actor.position.x)
+        continue
+      }
+      if (id !== speaker && info.shoulder && narrow) {
+        actor.position.x = 10
+        continue
+      }
+      const right = id === rightId,
+        sign = right ? -1 : 1,
+        speaking = actor === people[speaker],
+        voice = speaking ? level : 0
+      const local = time + (right ? 2 : 0)
+      const { pose, head, body, arms, elbows } = actor.userData
+      const mood = info.emotion === 'concern' ? 0.92 : soft ? 0.27 : 0
+      actor.userData.round = lipRounding()
+      actor.userData.gaze = sign * (info.gaze !== 'Leo' && age < 1.1 ? -0.78 : 0.55)
+      const approach = right && info.clip === 11 ? 1 - smooth(age / 1.45) : 0
+      pose(local, age * 8.4, approach, false, voice, info.ride, info.ride && !right, mood)
+      if (info.ride) {
+        actor.position.set(0, right ? 0.415 : 0.38, right ? -0.52 : -0.095).applyQuaternion(bike.quaternion)
+        actor.rotation.y = bike.rotation.y
+        body.rotation.x = right ? 0.12 : 0.2
+        for (const i of [0, 1]) {
+          actor.userData.legs[i].rotation.set(-1.09, (i ? 1 : -1) * 0.24, (i ? 1 : -1) * 0.25)
+          actor.userData.knees[i].rotation.x = 1.87
+          actor.userData.feet[i].rotation.x = -0.79
+          arms[i].rotation.x = right ? -0.49 : -0.98
+          elbows[i].rotation.x = right ? -0.98 : -0.53
+        }
+        continue
+      }
+      if (actor.userData.strands) actor.userData.strands.rotation.x = 0.028 * Math.sin(local * 2.2)
+      if (actor.userData.braid) {
+        actor.userData.braid.rotation.z = 0.054 * Math.sin(time * 2)
+        actor.userData.shawl.rotation.z = 0.018 * Math.sin(time * 2.8)
+      }
+      if (speaking && info.gaze !== 'Leo') head.rotation.y += 0.22 * Math.max(0, 1 - age / 2)
+      const gap = info.clip === 57 ? 0.18 : 0.147
+      const closeness = [27, 36, 62].includes(info.clip) ? 0.42 : embrace
+      actor.position.set(
+        -sign * (half + (right ? shift : 0) - (half - gap) * closeness),
+        0,
+        sign * 0.072 * embrace,
+      )
+      actor.rotation.y = sign * (wide ? 0.685 : 0.408) + 0.028 * Math.sin(local * 1.37)
+      const dip = soft && !speaking ? 0.085 : 0
+      head.rotation.x +=
+        dip +
+        mood * 0.086 * (0.5 + 0.5 * Math.sin(age * 1.5)) +
+        (right ? -0.059 : 0.038) +
+        Math.sin(local * 2.3) * 0.017
+      head.rotation.y += sign * (wide ? 0.124 : 0.034)
+      head.rotation.x += speaking ? 0.042 * voice + 0.029 * Math.sin(local * 4.2) : Math.sin(age * 3) * 0.033
+      body.rotation.z += sign * 0.014 * Math.sin(local * 2.7)
+      head.rotation.z += sign * (soft ? 0.045 : 0.011)
+      body.rotation.x += soft ? 0.03 : 0
+      const gesture = speaking && !soft ? 0.192 * Math.sin(Math.min(1, age / 2.3) * Math.PI) : 0
+      const index = right ? 0 : 1
+      arms[index].rotation.x -= 0.164 + gesture
+      elbows[index].rotation.x -= 0.39 + gesture * 3 + voice * 0.12
+      elbows[index].rotation.y = sign * -0.25
+      if (info.embrace) {
+        actor.rotation.y = sign * (0.85 + 0.71 * embrace)
+        body.rotation.x += 0.095 * embrace
+        head.rotation.x += embrace * (right ? -0.055 : info.clip === 57 ? 0.31 : 0.12)
+        head.rotation.y += embrace * (right ? 0.38 : 0.18)
+        for (let j = 0; j < 2; j++) {
+          arms[j].rotation.x = T.MathUtils.lerp(arms[j].rotation.x, -1.62 + (right ? 0.18 : 0), embrace)
+          arms[j].rotation.z = (j ? 1 : -1) * 0.19
+          elbows[j].rotation.set(-0.1, (j ? 1 : -1) * 0.21, (j ? 1 : -1) * -1.1 * embrace)
+        }
+      }
+      if (info.prayer)
+        for (const j of [0, 1]) {
+          arms[j].rotation.x = -0.51
+          arms[j].rotation.z = (j ? 1 : -1) * -0.27
+          elbows[j].rotation.set(-1.94, 0, (j ? 1 : -1) * -0.38)
+        }
+      if (info.chapter === 8) {
+        head.rotation.y *= 0.2
+        head.rotation.z = -0.075
+        arms[1].rotation.set(-1.68, 0, -0.04)
+        elbows[1].rotation.set(-2.44, 0, -0.115)
+      }
+      if (id === left && umbrella.visible) {
+        arms[1].rotation.x = -0.14
+        elbows[1].rotation.x = -2.47
+        elbows[1].rotation.y = 0.12
+        const grip = elbows[1].localToWorld(new T.Vector3(0, -0.315, 0.012))
+        umbrella.position.set(grip.x, 1.84, grip.z)
+      }
+    }
+    const side = speaker === left ? -1 : 1
+    if (info.shoulder && !narrow) {
+      people[side === 1 ? left : rightId].position.set(-side * 0.491, 0, 0.36)
+      people[side === 1 ? left : rightId].rotation.y = side * 2.06
+    }
+    spoon.rotation.z = 0.23 + 0.14 * Math.exp(-age * 2) * Math.sin(age * 19)
     const drift = Math.min(1, age / 5)
     const f = people[speaker].scale.y
-    if (wide) {
-      const dist = Math.max(2.39, (half * 2 + 0.72) / (0.605 * camera.aspect))
+    if (info.ride) {
+      camera.position.set(0.45 + Math.sin(time * 0.61) * 0.32, 1.49, narrow ? 4.9 : 3.46)
+      camera.lookAt(0, 1.11, 0)
+    } else if (info.embrace) {
+      camera.position.set(
+        0.11 * Math.sin(time * 0.55),
+        1.54,
+        (narrow ? 3.36 : 2.66) + shift * 0.83 - 0.86 * embrace,
+      )
+      camera.lookAt(shift * 0.38, 1.37, 0)
+    } else if (info.clip === 66) {
+      camera.position.set(0, 1.47, 3.1)
+      camera.lookAt(0, 1.24 + smooth(age / 4) * 2.15, 0)
+    } else if (wide) {
+      const dist = Math.max(info.clip === 0 ? 2.75 : 2.39, (half * 2 + 0.72) / (0.605 * camera.aspect))
       camera.position.set(0.06 + 0.23 * Math.sin(time * 0.44), 1.64, dist - 0.12 * drift)
       camera.lookAt(0, 1.36 - (narrow ? 0.11 : 0), 0)
     } else if (info.shoulder && !narrow) {
-      camera.position.set(-0.89 + 0.075 * drift, 1.59, 1.28)
-      camera.lookAt(0.235, 1.38, 0)
+      camera.position.set(side * (-0.89 + 0.075 * drift), 1.59, 1.28)
+      camera.lookAt(side * 0.235, 1.38, 0)
     } else {
       const d = (soft ? 1.11 : 1.28) + (narrow ? 0.22 : 0) - drift * 0.068
       camera.position.set(side * (half - 0.24) + Math.sin(time * 0.56) * 0.026, 1.61 * f + 0.052, d)
       camera.lookAt(
         side * (half - (narrow ? 0.006 : 0.084)),
-        (narrow ? 1.51 : 1.49) * f - (narrow ? 0.01 : 0),
+        (narrow ? 1.51 : 1.49) * f + (speaker === 'you' ? 0.033 : 0) - (narrow ? 0.01 : 0),
         0.039,
       )
     }
@@ -511,10 +745,21 @@ export async function createSet(host) {
   }
   return {
     take,
-    explore(place, state, notify) {
+    combat,
+    fire,
+    quality(flag) {
+      ultra = flag
+      width = 0
+    },
+    cancelFight() {
+      action = null
+    },
+    explore(place, state, notify, travel) {
       walking = true
-      people.k.userData.cans.visible = true
-      outdoor.start(place, state, notify)
+      action = null
+      people.ar.userData.phone.visible = people.b.userData.phone.visible = false
+      people.k.userData.cans.visible = false
+      outdoor.start(place, state, notify, travel)
     },
     outdoor,
     play() {

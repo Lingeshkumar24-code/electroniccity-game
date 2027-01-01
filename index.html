@@ -29,9 +29,10 @@
         <div class="kicker"><b class="stripes"></b> ELECTRONIC CITY <span>/</span> BENGALURU</div>
         <h1>MONSOON<br /><strong>DRIVE</strong></h1>
         <div id="filmTitle">
-          <small>Tamil &nbsp; / &nbsp; 15 interactive chapters</small>
-          <div lang="ta">இரு வானம்<br />ஒரு இதயம்</div>
-          <b>Iru Vaanam Oru Idhayam</b>
+          <small>Bengaluru &nbsp; / &nbsp; A love across time</small>
+          <div lang="ta">மீண்டும்<br />முதல் முறை</div>
+          <b>Meendum Mudhal Murai</b>
+          <p>He travelled through time to meet her.<br />To save her, he had to forget her.</p>
         </div>
         <div class="modes">
           <button id="story" class="gold">
@@ -39,7 +40,7 @@
             ><i data-lucide="chevron-right"></i>
           </button>
           <button id="tamil">
-            <i data-lucide="film"></i><span>Iru Vaanam Oru Idhayam</span><i data-lucide="chevron-right"></i>
+            <i data-lucide="film"></i><span>Meendum Mudhal Murai</span><i data-lucide="chevron-right"></i>
           </button>
           <button id="free"><i data-lucide="compass"></i>Free Roam<i data-lucide="chevron-right"></i></button>
         </div>
@@ -71,9 +72,7 @@
       <button id="selfie" class="round" aria-label="Character view" title="Character view · V">
         <i data-lucide="user-round"></i>
       </button>
-      <div id="extras">
-        <button id="door" hidden></button><button id="auto" hidden>F · Drive auto</button>
-      </div>
+      <div id="extras"><button id="door" hidden></button><button id="auto" hidden>F · Ride bike</button></div>
       <button id="action" class="gold"></button>
       <div id="toast" hidden></div>
       <div id="speed"></div>
@@ -85,45 +84,75 @@
       <button id="boost" class="round" aria-label="Sprint or brake"><i data-lucide="footprints"></i></button>
     </section>
     <div id="layer" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
-    <section id="cinema" hidden aria-label="Iru Vaanam Oru Idhayam">
+    <dialog id="language">
+      <button id="langBack" aria-label="Back">×</button>
+      <small>Meendum Mudhal Murai</small>
+      <h2>Choose your language</h2>
+      <div id="editions">
+        <button data-lang="kn"><b lang="kn">ಕನ್ನಡ</b>Kannada</button>
+        <button data-lang="ta"><b lang="ta">தமிழ்</b>Tamil</button>
+        <button data-lang="hi"><b lang="hi">हिन्दी</b>Hindi</button>
+        <button data-lang="en"><b>English</b>English</button>
+        <button data-lang="mix"><b>Original mix</b>Kannada &amp; Tamil</button>
+      </div>
+      <label><input type="checkbox" id="ultra" /> 4K render <span>For high-performance devices</span></label>
+      <label><input type="checkbox" id="subs" checked /> English subtitles</label>
+      <label
+        ><input type="checkbox" id="interactive" /> Interactive mode
+        <span>Stop for rides and missions</span></label
+      >
+      <div id="saveChoice" hidden></div>
+    </dialog>
+    <section id="cinema" hidden aria-label="Meendum Mudhal Murai">
       <div id="filmTop">
         <div><small id="location"></small><span id="when"></span></div>
-        <button id="chapterList">Chapters</button>
+        <button id="chapterList">Scenes</button>
         <button id="mapList">World</button>
-        <button id="journal">Journal</button>
+        <button id="edition">Audio</button>
         <button id="filmSound">Sound</button>
         <button id="exitFilm" aria-label="Close film"><i data-lucide="x"></i></button>
       </div>
       <div id="filmBottom">
         <div id="captions">
           <small id="speaker"></small>
-          <div lang="ta" id="words"></div>
+          <div id="words"></div>
           <div id="translation"></div>
         </div>
-        <div id="paths" hidden></div>
-        <form id="conversation">
-          <button type="button" id="replayLine" aria-label="Replay line">↻</button>
-          <input
-            autocomplete="off"
-            id="speech"
-            maxlength="480"
-            placeholder="Speak or type as Lingesh…"
-            aria-label="Your reply"
-          />
-          <button type="button" id="record" title="Tamil speech recognition">Mic</button>
-          <button type="submit" id="send">Send</button>
-          <button type="button" id="advance"></button>
-        </form>
+        <div id="act">
+          <button id="previous" aria-label="Previous line">‹</button>
+          <button id="replayLine" aria-label="Replay line">↻</button>
+          <button id="hold">Pause</button>
+          <button id="actionScene">Explore</button>
+          <button id="advance">Next</button>
+        </div>
         <div id="hint" role="status"></div>
       </div>
+      <div id="battle" hidden>
+        <strong id="shield"></strong>
+        <p id="objective"></p>
+        <button id="retry" hidden>Retry</button><button id="standDown">Continue story</button>
+      </div>
+      <div id="ending" hidden>
+        <small>Meendum Mudhal Murai</small>
+        <h2>The End</h2>
+        <p></p>
+        <button id="again">Play again</button><button id="wander">Explore Bengaluru</button>
+      </div>
       <div id="walkUI" hidden>
+        <div id="radar" aria-label="Nearby roads and destination">
+          <svg viewBox="-50 -50 100 100" aria-hidden="true">
+            <g id="streets"></g>
+            <path d="M0 -6L4 5L0 3L-4 5Z" fill="white" />
+          </svg>
+        </div>
         <div id="walkKeys">
           <button data-walk="w">↑</button><button data-walk="a">↶</button><button data-walk="s">↓</button
           ><button data-walk="d">↷</button>
         </div>
         <div id="activities">
-          <span id="task"></span><button id="nearby" hidden>Talk</button><button id="run">Run</button
-          ><button id="sit">Sit</button><button id="view">Camera</button><button id="resume">Story</button>
+          <span id="task"></span><button id="arrived" hidden></button><button id="drive">Ride bike</button
+          ><button id="nearby" hidden>Look</button><button id="run">Run</button><button id="sit">Sit</button
+          ><button id="view">Camera</button><button id="resume">Story</button>
         </div>
       </div>
       <div id="filmMeter"></div>

@@ -1,150 +1,258 @@
-import lines from './dialogue.json'
-import { say, stopLine, play, ambience, festival, prepareSound, enable } from './audio'
+import story from './days.json'
+import { say, stopLine, play, ambience, score, prepareSound, enable, pauseLine } from './audio'
 import { createSet } from './film-set'
-import {
-  sites,
-  cast,
-  chapters,
-  endings,
-  placeAt,
-  mutual,
-  fresh,
-  sequence,
-  reply,
-  decide,
-  direction,
-} from './heart'
+import { sites, cast } from './heart'
 
 const $ = (s) => document.querySelector(s)
-const key = 'iru-v1'
-const clock = (h) =>
-  [Math.floor(h), Math.floor((h % 1) * 60)].map((n) => String(n).padStart(2, '0')).join(':')
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
-const wsURL = import.meta.env.VITE_DIALOGUE_WS
+const key = 'again-v1'
+const locales = ['en', 'ta', 'kn', 'hi']
+const languages = { kn: 'ಕನ್ನಡ', ta: 'தமிழ்', hi: 'हिन्दी', en: 'English', mix: 'Original mix' }
+const chapterAction = {
+  1: 'Turn the stone',
+  6: 'Ride together',
+  10: 'Fight drones',
+  12: 'Last ride',
+  14: 'Reset time',
+  15: 'Share umbrella',
+}
+const companion = (c) => (c <= 3 || c === 10 || c === 11 ? 'ar' : c === 8 ? 'b' : 'k')
+const voiceLang = (lang, speaker) => (lang === 'mix' ? (['b', 'k'].includes(speaker) ? 'ta' : 'kn') : lang)
 let set
-export async function premiere(prefs, onExit) {
+
+export async function premiere(prefs, onExit, edition) {
   const screen = $('#cinema'),
-    world = $('#walkUI'),
     menu = $('#directory'),
-    field = $('#speech'),
-    mic = $('#record'),
-    next = $('#advance'),
-    hint = $('#hint'),
-    paths = $('#paths')
+    entries = $('#entries'),
+    out = $('#walkUI'),
+    bar = $('#filmBottom'),
+    fight = $('#battle'),
+    ending = $('#ending'),
+    act = $('#actionScene'),
+    sound = $('#filmSound'),
+    hold = $('#hold')
   if (!set) set = await createSet(screen)
-  const outdoor = set.outdoor
-  let s = fresh(),
-    saved = true
-  try {
-    const data = JSON.parse(localStorage[key] || 'null')
-    if (data?.people?.p && chapters[data.chapter]) s = data
-  } catch {
-    saved = false
-  }
-  let seq,
-    at = s.at || 0,
-    place,
-    guest,
-    near,
-    info,
-    request,
-    auto,
-    recognizer,
-    closed = false,
-    version = 0,
-    ai = false,
-    pass = ''
+  const { outdoor } = set
+  const canvas = $('#cinema canvas')
   const events = new AbortController()
-  function save() {
-    s.at = at
+  let c = 0,
+    n = 0,
+    mode = 'film',
+    paused = false,
+    closed = false,
+    ticket = 0,
+    waitTimer,
+    idleTimer,
+    lang = edition.language,
+    sub = edition.subtitle,
+    interactive = edition.interactive,
+    ultra = edition.quality,
+    waiting = false,
+    rate = 1,
+    done = new Set(),
+    destination = null,
+    returnTo = -1,
+    missed = false
+  let world = { hour: 18, day: 1 },
+    lastScore = null
+  const translate = (values) => values[Math.max(0, locales.indexOf(lang))]
+  const at = (a, b) => story[a]?.lines[b]
+  if (edition.resume) {
     try {
-      localStorage[key] = JSON.stringify(s)
-    } catch {
-      saved = false
-    }
-  }
-  function status(text) {
-    hint.textContent =
-      text ||
-      (ai && pass
-        ? 'AI replies · Send shares your line and context with the dialogue service'
-        : (saved ? 'On-device replies · Saved here' : 'On-device replies · Save unavailable') +
-          ' · Send a reply or continue in silence')
-  }
-  function interrupt() {
-    version++
-    clearTimeout(auto)
-    request?.abort()
-    stopLine()
-    window.speechSynthesis?.cancel()
-    if (recognizer) {
-      const r = recognizer
-      recognizer = null
-      r.abort()
-      mic.textContent = 'Mic'
-    }
-  }
-  function audioLabel() {
-    $('#filmSound').textContent = prefs.audio ? 'Sound on' : 'Muted'
-  }
-  function voice() {
-    if (info.clip === 'generated') {
-      if (!prefs.audio) return
-      const voice = window.speechSynthesis?.getVoices().find((v) => v.lang.startsWith('ta'))
-      if (!voice) {
-        status('Tamil system voice unavailable · Captions only')
-        return
+      const prev = JSON.parse(localStorage[key])
+      if (prev && !prev.finished && at(prev.chapter, prev.line)) {
+        c = prev.chapter
+        n = prev.line
+        done = new Set(prev.done)
       }
-      const u = new SpeechSynthesisUtterance(info.spoken)
-      u.voice = voice
-      u.lang = 'ta-IN'
-      u.rate = info.voice.rate
-      window.speechSynthesis.speak(u)
-    } else {
-      const ticket = version
-      say(
-        info.clip,
-        (ok) => {
-          if (ticket !== version || !ok || guest || document.activeElement === field || field.value) return
-          if (
-            [
-              'a1',
-              'c1',
-              'd1',
-              'e1',
-              'e2',
-              'f1',
-              'g1',
-              'g2',
-              'h1',
-              'h2',
-              'h3',
-              'i1',
-              'j1',
-              'j2',
-              'j3',
-              'k1',
-              'k3',
-              'l1',
-              'l2',
-              'm1',
-              'n1',
-              'o1',
-              'kMiss',
-              'kFestival',
-            ].includes(info.clip)
-          ) {
-            auto = setTimeout(() => {
-              if (ticket === version && !menu.open && document.activeElement !== field && !field.value)
-                advance()
-            }, 780)
-          }
-        },
-        'iru',
-        info.voice.rate,
-      )
-      if (!guest && seq[at + 1]) prepareSound('iru' + seq[at + 1])
+    } catch {}
+  }
+  function save(finished = false) {
+    try {
+      localStorage[key] = JSON.stringify({ chapter: c, line: n, finished, done: [...done] })
+    } catch {}
+  }
+  function cue(name) {
+    if (lastScore !== name) {
+      score(name)
+      lastScore = name
     }
+  }
+  function controls() {
+    screen.classList.remove('quiet')
+    clearTimeout(idleTimer)
+    if (mode === 'film' && !paused && !waiting && !menu.open)
+      idleTimer = setTimeout(() => {
+        if (
+          !closed &&
+          mode === 'film' &&
+          !paused &&
+          !waiting &&
+          !menu.open &&
+          !screen.querySelector('button:focus-visible')
+        )
+          screen.classList.add('quiet')
+      }, 3800)
+  }
+  function cancel() {
+    ticket++
+    clearTimeout(waitTimer)
+    stopLine()
+    outdoor.keys.clear()
+  }
+  function changeMode(next) {
+    const keepHidden = mode === 'film' && next === 'film' && !menu.open && screen.classList.contains('quiet')
+    cancel()
+    mode = next
+    paused = false
+    waiting = false
+    if (menu.open) menu.close()
+    set.pause(false)
+    screen.classList.toggle('battle', mode === 'fight')
+    screen.classList.remove('cut')
+    out.hidden = mode !== 'world'
+    fight.hidden = mode !== 'fight'
+    bar.hidden = mode !== 'film'
+    ending.hidden = mode !== 'end'
+    $('#filmTop').hidden = mode === 'end'
+    if (!keepHidden) controls()
+  }
+  function soundLabel() {
+    sound.textContent = prefs.audio ? 'Sound on' : 'Muted'
+    $('#edition').textContent = languages[lang]
+  }
+  function delay(ms, fn) {
+    const id = ticket
+    clearTimeout(waitTimer)
+    waitTimer = setTimeout(() => {
+      if (!closed && id === ticket && !paused && !menu.open) fn()
+    }, ms)
+  }
+  function offerAction() {
+    waiting = true
+    hold.textContent = 'Play'
+    $('#hint').textContent = 'Choose the gold action or continue the story.'
+    controls()
+  }
+  function pause(flag) {
+    if (mode !== 'film') return
+    if (waiting) {
+      step()
+      return
+    }
+    paused = flag
+    hold.textContent = flag ? 'Play' : 'Pause'
+    set.pause(flag)
+    if (flag) {
+      clearTimeout(waitTimer)
+      pauseLine(true)
+    } else if (missed) {
+      delay(300, missed)
+    } else pauseLine(false, rate)
+    controls()
+  }
+  function perform() {
+    const scene = story[c],
+      line = scene.lines[n]
+    const [who, id, ...words] = line,
+      language = voiceLang(lang, who)
+    const text = words[locales.indexOf(language)]
+    const stamp = ticket,
+      start = performance.now()
+    const length = Math.max(2200, Math.min(8400, [...text].length * 67))
+    missed = false
+    const end = (ok) => {
+      if (stamp !== ticket) return
+      if (!ok && prefs.audio) $('#hint').textContent = 'Voice unavailable · Captions on'
+      missed = () => {
+        if (
+          interactive &&
+          !done.has(c) &&
+          chapterAction[c] &&
+          (c === 10 ? n === 1 : n === scene.lines.length - 1)
+        )
+          offerAction()
+        else step()
+      }
+      const ms = performance.now() - start
+      const minimum = [11, 52, 57, 66].includes(id) ? 4150 : id === 23 || id === 45 ? 4800 : 1400
+      const breath = id === 16 || id === 57 || id === 62 ? 1360 : scene.lines.length - 1 === n ? 930 : 410
+      delay(Math.max(breath, Math.max(minimum, ok ? 0 : length) + breath - ms), missed)
+    }
+    say(id, end, language + 'd', rate).then(() => {
+      if (ticket === stamp && paused) pauseLine(true)
+    })
+    if (prefs.audio) {
+      const upcoming = [...scene.lines.slice(n + 1), ...(story[c + 1]?.lines || [])]
+      for (const [speaker, num] of upcoming.slice(0, 3)) prepareSound(voiceLang(lang, speaker) + 'd' + num)
+      if (story[c + 1]) prepareSound('score' + story[c + 1].score)
+    }
+  }
+  function line(a, b, cut = false) {
+    changeMode('film')
+    c = a
+    n = b
+    save()
+    const scene = story[c],
+      [who, id, ...spoken] = scene.lines[n]
+    const language = voiceLang(lang, who)
+    if (cut) {
+      void canvas.offsetWidth
+      screen.classList.add('cut')
+    }
+    const worried = [2, 4, 10, 11, 13, 14].includes(c) || id === 60
+    rate = worried && c !== 10 ? 0.965 : 1
+    set.take({
+      chapter: c,
+      line: n,
+      clip: id,
+      character: who,
+      wet: scene.rain,
+      intensity: worried ? 0.83 : 0.51,
+      emotion: worried ? 'concern' : 'calm',
+      gaze: worried ? 'away' : 'Leo',
+    })
+    $('#location').textContent = scene.year + '   /   ' + sites[scene.site][0]
+    $('#when').textContent = c + 1 + ' · ' + translate(scene.title)
+    $('#when').lang = lang === 'mix' ? 'en' : lang
+    $('#speaker').textContent = id === 66 ? '' : cast[who]
+    $('#words').lang = language
+    $('#words').textContent = spoken[locales.indexOf(language)]
+    $('#translation').hidden = !sub || language === 'en'
+    $('#translation').textContent = spoken[0]
+    $('#hint').textContent = ''
+    hold.textContent = 'Pause'
+    $('#previous').disabled = !c && !n
+    $('#advance').textContent = id === 66 ? 'End' : n === scene.lines.length - 1 ? 'Next scene' : 'Next'
+    act.textContent = chapterAction[c] || 'Explore'
+    $('#filmMeter').style.width = ((id + 1) / 67) * 100 + '%'
+    soundLabel()
+    cue(scene.score)
+    ambience(scene.rain ? 0.84 : 0.035, null)
+    if ((id === 5 || id === 37) && !b) play('thunder', 0.62, 1.45)
+    if (id === 11) play('weights', 0.24, 1.48)
+    if (id === 58) play('thunder', 0.13, 0.83)
+    if (id === 23 || id === 45) ambience(scene.rain ? 0.77 : 0.03, 9)
+    perform()
+  }
+  function step() {
+    if (mode !== 'film') return
+    if (waiting) done.add(c)
+    if (at(c, n + 1)) line(c, n + 1)
+    else if (story[c + 1]) line(c + 1, 0, true)
+    else finish()
+  }
+  function finish() {
+    changeMode('end')
+    save(true)
+    set.pause(true)
+    cue('tea')
+    $('#ending p').textContent = translate(story.at(-1).lines.at(-1).slice(2))
+    $('#ending p').lang = lang === 'mix' ? 'en' : lang
+    $('#filmMeter').style.width = '100%'
+  }
+  function previous() {
+    if (n > 0) line(c, n - 1)
+    else if (c > 0) line(c - 1, story[c - 1].lines.length - 1, true)
   }
   function button(parent, label, fn) {
     const el = document.createElement('button')
@@ -153,394 +261,169 @@ export async function premiere(prefs, onExit) {
     parent.append(el)
     return el
   }
-  function show(nextInfo, note) {
-    interrupt()
-    info = nextInfo
-    const [title, en, , h] = chapters[s.chapter]
-    const wet = guest ? place === 15 || Math.floor(s.hour + s.day * 3) % 5 === 1 : [0, 8].includes(s.chapter)
-    world.hidden = true
-    $('#filmBottom').hidden = false
-    $('#location').textContent = guest ? sites[place][0] : s.chapter + 1 + ' / 15   ·   ' + en
-    $('#when').textContent = guest
-      ? clock(s.hour) + ' · Day ' + s.day
-      : title + '   ·   ' + sites[place][0] + '   ·   ' + clock(h)
-    $('#speaker').textContent =
-      cast[info.character][0] + (['a3', 'b1', 'm1', 'o2'].includes(info.clip) ? '  /  ON AIR' : '')
-    $('#words').textContent = info.spoken
-    $('#translation').textContent = info.translation
-    field.placeholder = 'Reply to ' + cast[info.character][0] + '…'
-    field.value = ''
-    const choice = !guest && s.chapter === 13 && at === seq.length - 1
-    paths.hidden = !choice
-    next.hidden = choice
-    paths.replaceChildren()
-    if (choice) {
-      for (const [id, label] of Object.entries(endings)) {
-        const el = button(paths, label, () => {
-          decide(s, id)
-          chapter(14)
-        })
-        if ((id === 'b' || id === 'k') && !mutual(s, id)) {
-          el.disabled = true
-          el.title = 'Trust or boundaries do not allow this path.'
-        }
-      }
-    }
-    next.textContent = guest
-      ? 'Back to world'
-      : s.chapter === 1 && at === 0
-        ? 'Call Kayal'
-        : at < seq.length - 1
-          ? 'Continue'
-          : s.chapter === 14
-            ? 'Explore freely'
-            : 'Next chapter'
-    $('#filmMeter').style.width = 100 * ((s.chapter + (at + 1) / seq.length) / 15) + '%'
-    ambience(wet ? 1 : 0, null)
-    festival(place === 5 && prefs.audio)
-    set.take(info, place, wet)
-    save()
-    status(
-      note ||
-        (choice
-          ? 'Romance needs trust and permission. Friendship, time and independence are always open.'
-          : s.chapter === 14 && s.route
-            ? 'Your path · ' + endings[s.route]
-            : ''),
-    )
-    voice()
-  }
-  function beat() {
-    const clip = seq[at]
-    const memory = clip === 'kRecall' ? s.people.k.memories.filter((m) => m.type === 'dream').slice(-1) : []
-    let note = memory.length ? 'You shared “' + memory[0].text + '”' : null
-    if (clip === 'i1' && s.conflict !== 'resolved') {
-      const promise = s.people.k.memories.findLast((m) => m.type === 'promise' && m.chapter === 8)
-      note = promise
-        ? 'You promised Kayal “' + promise.text + '”'
-        : s.events.find((e) => e.text === 'Festival with Bijili')
-          ? 'Kayal missed you at the wheel.'
-          : 'Kayal wants to hear your side.'
-    }
-    show(direction(s, clip, lines, memory, seq[at + 1] || null), note)
-  }
-  function chapter(c, restore = false) {
-    closeMenu()
-    guest = null
-    if (!restore) {
-      if (c > s.chapter) s.day += chapters[c][3] <= chapters[s.chapter][3] ? 1 : 0
-      s.chapter = c
-      at = 0
-      s.done = false
-      if (c === 8 && s.conflict === 'none') s.conflict = 'open'
-      if (c === 0 || c === 8) play('thunder', 0.25)
-    }
-    s.hour = chapters[c][3]
-    place = chapters[c][2]
-    seq = sequence(s)
-    at = Math.min(at, seq.length - 1)
-    beat()
-  }
-  function advance() {
-    if (guest) {
-      explore(place)
-      return
-    }
-    if (s.chapter === 7 && at === 0 && !s.events.some((e) => e.text === 'Festival with Bijili'))
-      s.events.push({ day: s.day, text: 'Festival with Bijili' })
-    if (at < seq.length - 1) {
-      at++
-      beat()
-    } else if (s.chapter === 14) {
-      s.done = true
-      s.lastSite = place
-      explore(place)
-    } else if (s.chapter !== 13) chapter(s.chapter + 1)
-  }
-  function cloud(data, signal) {
-    if (!wsURL)
-      return fetch('/api/dialogue', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pass },
-        body: JSON.stringify(data),
-        signal,
-      }).then((r) => r.json())
-    return new Promise((resolve, reject) => {
-      const ws = new WebSocket(wsURL)
-      ws.onopen = () => ws.send(JSON.stringify({ token: pass, ...data }))
-      ws.onmessage = (e) => {
-        try {
-          resolve(JSON.parse(e.data))
-        } catch {
-          reject()
-        }
-        ws.close()
-      }
-      ws.onclose = ws.onerror = () => reject()
-      signal.addEventListener('abort', () => ws.close(), { once: true })
-    })
-  }
-  async function send() {
-    const text = field.value.trim().slice(0, 480)
-    if (!text) {
-      status('Type a line or continue without replying.')
-      return
-    }
-    const id = info.character
-    interrupt()
-    field.value = ''
-    const { clip, refs, intent } = reply(s, id, text, !guest)
-    const result = direction(s, clip, lines, refs)
-    if (!guest && s.chapter === 8 && s.conflict === 'resolved') at = seq.length - 1
-    const player = s.people[id]
-    const mem = player.memories.at(-1)
-    mem.response = clip
-    let note =
-      mem.type === 'dream'
-        ? 'Kayal will remember your dream.'
-        : mem.type === 'boundary'
-          ? 'Boundary saved · ' + cast[id][0]
-          : mem.type === 'resolved'
-            ? 'You talked it through.'
-            : mem.type === 'argument'
-              ? 'You can explain what happened or give Kayal time.'
-              : intent === 'remember' && refs.length
-                ? 'You said “' + refs[0].text + '”'
-                : null
-    if (guest && clip === id + 'Day' && s.errand)
-      note = 'Visit ' + sites[s.errand.place][0] + ' · ' + cast[id][0]
-    save()
-    if (ai && pass) {
-      const ticket = version
-      status('Listening…')
-      const pending = (request = new AbortController())
-      const timer = setTimeout(() => pending.abort(), 7000)
-      try {
-        s.player ??= crypto.randomUUID()
-        save()
-        const out = await cloud(
-          {
-            player: s.player,
-            character: id,
-            chapter: guest ? 0 : s.chapter + 1,
-            site: sites[place][0],
-            entry: mem,
-            context: refs,
-            state: player.feelings,
-            boundary: player.boundary,
-            conflict: s.conflict,
-            route: s.route,
-            previous: info.spoken,
-          },
-          pending.signal,
-        )
-        if (ticket !== version) return
-        if (out.spoken && out.character === id) {
-          Object.assign(result, out, { clip: 'generated' })
-          mem.answer = out.spoken
-        } else note = 'Using on-device replies · AI unavailable'
-      } catch {
-        note = 'Using on-device replies · AI unavailable'
-      } finally {
-        clearTimeout(timer)
-      }
-      if (ticket !== version) return
-    }
-    show(result, note)
-  }
-  function record() {
-    if (recognizer) {
-      recognizer.stop()
-      return
-    }
-    if (!Speech) {
-      status('This browser has no speech recognition. Type a reply instead.')
-      field.focus()
-      return
-    }
-    interrupt()
-    const r = (recognizer = new Speech())
-    r.lang = 'ta-IN'
-    r.interimResults = true
-    r.continuous = false
-    r.onresult = (e) => {
-      if (recognizer !== r) return
-      field.value = Array.from(e.results, (x) => x[0].transcript)
-        .join(' ')
-        .slice(0, 480)
-    }
-    r.onerror = () => {
-      if (recognizer === r) status('Mic unavailable. Type a reply or try again.')
-    }
-    r.onend = () => {
-      if (recognizer === r) {
-        recognizer = null
-        mic.textContent = 'Mic'
-        if (field.value) status('Check the transcript and press Send.')
-      }
-    }
-    try {
-      r.start()
-      mic.textContent = 'Stop'
-      status('Listening in Tamil · Your browser may process audio online')
-    } catch {
-      interrupt()
-      status('Microphone unavailable. Type a reply.')
-    }
-  }
-  function explore(i) {
-    closeMenu()
-    interrupt()
-    save()
-    guest = null
-    near = null
-    place = i
-    $('#run').classList.remove('active')
-    $('#filmBottom').hidden = true
-    world.hidden = false
-    $('#filmMeter').style.width = '0'
-    $('#nearby').hidden = true
-    set.explore(place, s, (idx, id, rain, first, sit, d) => {
-      s.lastSite = idx
-      place = idx
-      near = id
-      $('#location').textContent = sites[idx][0] + ' · ' + clock(s.hour)
-      $('#when').textContent =
-        'Day ' + s.day + ' · ' + (rain ? 'Rain' : 'Clear') + ' · WASD / Shift · Drag to look'
-      $('#view').textContent = first ? 'Third person' : 'First person'
-      $('#sit').textContent = sit ? 'Stand' : 'Sit'
-      $('#nearby').hidden = !id
-      if (id) $('#nearby').textContent = 'Talk to ' + cast[id][0]
-      if (s.errand?.place === idx && d < 6) {
-        const friend = s.errand.giver
-        const person = s.people[friend]
-        person.feelings.trust = Math.min(96, person.feelings.trust + 3)
-        s.events.push({ day: s.day, text: cast[friend][0] + ' · ' + sites[idx][0] })
-        s.errand = null
-      }
-      $('#task').textContent = s.errand
-        ? 'Visit ' + sites[s.errand.place][0]
-        : s.events.at(-1)?.text || 'Find friends in World'
-      save()
-    })
-  }
-  function meet(id) {
-    closeMenu()
-    guest = id
-    place = placeAt(id, s.hour)
-    const person = s.people[id]
-    person.visits++
-    const clip = id + (['b', 'k'].includes(id) ? 'Day' : 'Meet')
-    if (clip === id + 'Day' && !s.errand) s.errand = { giver: id, place: cast[id][5] }
-    show(direction(s, clip, lines), cast[id][1] + ' · ' + cast[id][2])
-  }
-  function closeMenu() {
-    if (menu.open) menu.close()
-    set.pause(false)
-  }
-  const entries = $('#entries')
   function list(title) {
-    interrupt()
-    outdoor.keys.clear()
+    cancel()
+    controls()
     set.pause(true)
     $('#directory strong').textContent = title
     entries.replaceChildren()
-    menu.showModal()
+    if (!menu.open) menu.showModal()
   }
-  function para(text, tag = 'p') {
-    const el = document.createElement(tag)
-    el.textContent = text
-    entries.append(el)
+  function closeMenu() {
+    menu.close()
+    if (mode === 'film') line(c, n)
+    else set.pause(false)
+  }
+  function heading(title) {
+    const p = document.createElement('h3')
+    p.textContent = title
+    entries.append(p)
   }
   $('#chapterList').onclick = () => {
-    list('Iru Vaanam Oru Idhayam')
-    para('Jump to any chapter. Your memories and relationships stay with you.')
-    chapters.forEach(([title, en], i) => {
-      const item = button(entries, i + 1 + ' · ' + en + '\n' + title, () => chapter(i))
-      item.dataset.chapter = i
-      item.classList.toggle('active', s.chapter === i)
+    list('Meendum Mudhal Murai')
+    story.forEach((s, i) => {
+      const el = button(entries, i + 1 + '  /  ' + s.year + '\n' + translate(s.title), () => line(i, 0, true))
+      el.dataset.chapter = i
+      el.classList.toggle('active', c === i)
     })
   }
-  $('#mapList').onclick = () => {
-    list('World · Day ' + s.day + ' · ' + clock(s.hour))
-    para('Visit someone', 'h3')
-    for (const [id, [name]] of Object.entries(cast)) {
-      button(entries, name + '\n' + sites[placeAt(id, s.hour)][0], () => meet(id)).dataset.person = id
-    }
-    para('Travel on foot or start here', 'h3')
-    sites.forEach(([title], i) => (button(entries, title, () => explore(i)).dataset.site = i))
-  }
-  $('#journal').onclick = () => {
-    list('Lingesh’s journal')
-    para(
-      'Day ' +
-        s.day +
-        ' · ' +
-        (s.route ? endings[s.route] : 'No path chosen') +
-        ' · ' +
-        (saved ? 'Saved on this browser' : 'Session only'),
-    )
-    if (ai) {
-      para(
-        'AI replies send your messages, relevant memories and character state to the configured service. The service may store these on its database.',
-      )
-      const input = document.createElement('input')
-      input.type = 'password'
-      input.placeholder = 'Dialogue access token'
-      input.value = pass
-      entries.append(input)
-      button(entries, 'Apply · clear for local', () => {
-        pass = input.value.trim()
-        status()
+  function editions() {
+    list('Voice & playback')
+    for (const [id, name] of Object.entries(languages)) {
+      const el = button(entries, name, () => {
+        lang = id
+        soundLabel()
         closeMenu()
       })
+      el.dataset.language = id
+      el.classList.toggle('active', id === lang)
     }
-    for (const [id, v] of Object.entries(s.people)) {
-      const [name, job, goal, friend] = cast[id]
-      para(name + ' · ' + job, 'h3')
-      para(
-        goal +
-          ' · Friend of ' +
-          cast[friend][0] +
-          ' · Trust ' +
-          v.feelings.trust +
-          ' · Comfort ' +
-          v.feelings.comfort +
-          (v.boundary ? ' · ' + v.boundary : '') +
-          (id === 'k' && s.conflict !== 'none' ? ' · Disagreement ' + s.conflict : ''),
-      )
-      for (const m of v.memories.slice(-12).reverse())
-        para(
-          'Day ' +
-            m.day +
-            ' · ' +
-            m.type +
-            ' · “' +
-            m.text +
-            '” — ' +
-            (m.answer || lines[m.response]?.[1] || ''),
-        )
-    }
-    for (const e of s.events.slice(-15)) para('Day ' + e.day + ' · ' + e.text)
-    button(entries, 'Reset this local story', () => {
-      entries.replaceChildren()
-      para('Erase your local chapters and memories?')
-      button(entries, 'Erase and restart', () => {
-        s = fresh()
-        chapter(0)
-      })
-      button(entries, 'Keep save', closeMenu)
+    heading('Playback')
+    button(entries, sub ? 'English subtitles · On' : 'English subtitles · Off', () => {
+      sub = !sub
+      editions()
+    })
+    button(entries, interactive ? 'Interactive · On' : 'Continuous playback', () => {
+      interactive = !interactive
+      editions()
+    })
+    button(entries, ultra ? '4K · On' : 'Adaptive resolution', () => {
+      ultra = !ultra
+      set.quality(ultra)
+      editions()
     })
   }
+  $('#edition').onclick = editions
   $('#dismiss').onclick = closeMenu
-  menu.oncancel = () => set.pause(false)
-  $('#resume').onclick = () => chapter(s.chapter, true)
-  $('#nearby').onclick = () => {
-    if (near) meet(near)
+  menu.oncancel = (e) => {
+    e.preventDefault()
+    closeMenu()
   }
-  $('#view').onclick = outdoor.view
+  $('#mapList').onclick = () => {
+    list('Bengaluru & beyond')
+    heading('Activities')
+    button(entries, 'Ride with Kayal', () => explore(0, 'k', 13, true))
+    button(entries, '2050 · Fight drones', () => battle())
+    heading('Explore on foot')
+    sites.forEach(([label], i) => (button(entries, label, () => explore(i, null, null)).dataset.site = i))
+  }
+  function explore(place, partner, target, ride = false) {
+    changeMode('world')
+    const scene = story[c]
+    world = { hour: scene.hour, day: c + 1 }
+    destination = target
+    $('#run').classList.remove('active')
+    $('#filmMeter').style.width = '0'
+    $('#arrived').hidden = true
+    $('#nearby').hidden = true
+    cue(scene.score)
+    const travel = {
+      partner,
+      destination: target === null ? undefined : story[target].site,
+      storm: scene.rain,
+    }
+    set.explore(
+      place,
+      world,
+      (i, id, rain, first, sitting, d, driving, meters) => {
+        $('#location').textContent =
+          sites[i][0] +
+          '  /  ' +
+          String(Math.floor(world.hour)).padStart(2, '0') +
+          ':' +
+          String(Math.floor((world.hour % 1) * 60)).padStart(2, '0')
+        $('#when').textContent = (rain ? 'Rain' : 'Clear') + ' · WASD / Shift · Drag to look · F to ride'
+        $('#view').textContent = first ? 'Third person' : 'First person'
+        $('#sit').textContent = sitting ? 'Stand' : 'Sit'
+        $('#drive').textContent = driving ? 'Get off' : 'Ride bike'
+        $('#sit').hidden = $('#run').hidden = driving
+        $('#arrived').hidden = target === null || meters > 6
+        $('#arrived').textContent = 'Enter scene'
+        $('#task').textContent =
+          target !== null
+            ? sites[story[target].site][0] + ' · ' + meters + ' m'
+            : id
+              ? cast[id] + ' nearby'
+              : 'Free roam'
+      },
+      travel,
+    )
+    if (ride) outdoor.drive()
+  }
+  function startAction() {
+    if (c === 10) {
+      battle()
+      return
+    }
+    if (c === 1 || c === 14) {
+      done.add(c)
+      line(c + 1, 0, true)
+      return
+    }
+    const target = [6, 12, 15].includes(c) ? c + 1 : null
+    explore(story[c].site, companion(c), target, c === 6 || c === 12)
+  }
+  function battle() {
+    changeMode('fight')
+    returnTo = c === 10 ? Math.max(2, n) : -1
+    cue('time')
+    $('#location').textContent = '2050  /  Electronic City'
+    $('#when').textContent = 'Protect the shelter'
+    $('#retry').hidden = true
+    $('#shield').textContent = '3 drones    ·    3 shields'
+    $('#objective').textContent = 'Tap each drone to disable it before the shield fails.'
+    set.combat((left, hp, hit) => {
+      if (mode !== 'fight' || !$('#retry').hidden) return
+      play(hit ? 'weights' : 'door', 0.32, hit ? 1.6 : 1.27)
+      $('#shield').textContent = left + ' drones    ·    ' + hp + ' shields'
+      if (!hp || !left) {
+        $('#objective').textContent = left ? 'Shield lost' : 'Shelter secured'
+        set.pause(true)
+        if (left) $('#retry').hidden = false
+        else {
+          done.add(10)
+          delay(1300, leaveFight)
+        }
+      }
+    })
+  }
+  function leaveFight() {
+    if (returnTo < 0) line(c, n)
+    else line(10, returnTo)
+  }
+  $('#retry').onclick = battle
+  $('#standDown').onclick = leaveFight
+  $('#arrived').onclick = () => {
+    if (destination !== null) {
+      done.add(c)
+      line(destination, 0, true)
+    }
+  }
+  $('#actionScene').onclick = startAction
+  $('#resume').onclick = () => line(c, n)
+  $('#drive').onclick = () => outdoor.drive()
   $('#sit').onclick = outdoor.sit
-  $('#run').classList.remove('active')
+  $('#view').onclick = outdoor.view
   $('#run').onclick = (e) => {
     if (e.currentTarget.classList.toggle('active')) outdoor.keys.add('shift')
     else outdoor.keys.delete('shift')
@@ -552,69 +435,79 @@ export async function premiere(prefs, onExit) {
     }
     el.onlostpointercapture = () => outdoor.keys.delete(el.dataset.walk)
   }
-  const canvas = $('#cinema canvas')
-  canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId)
+  canvas.onpointerdown = (e) => {
+    controls()
+    if (mode === 'fight') {
+      set.fire(e.clientX, e.clientY)
+      return
+    }
+    if (mode === 'world') canvas.setPointerCapture(e.pointerId)
+  }
   canvas.onpointermove = (e) => {
-    if (!world.hidden && canvas.hasPointerCapture(e.pointerId)) outdoor.turn(e.movementX)
+    if (mode === 'world' && canvas.hasPointerCapture(e.pointerId)) outdoor.turn(e.movementX, e.movementY)
+    else if (mode === 'film' && e.pointerType === 'mouse') controls()
   }
-  next.onclick = advance
-  $('#conversation').onsubmit = (e) => {
-    e.preventDefault()
-    send()
+  $('#advance').onclick = step
+  $('#previous').onclick = previous
+  $('#hold').onclick = () => pause(!paused)
+  $('#replayLine').onclick = () => line(c, n)
+  $('#again').onclick = () => {
+    done.clear()
+    line(0, 0, true)
   }
-  field.oninput = () => {
-    if (!recognizer) interrupt()
-  }
-  mic.onclick = record
-  $('#replayLine').onclick = () => {
-    interrupt()
-    voice()
-  }
-  $('#filmSound').onclick = () => {
+  $('#wander').onclick = () => explore(0, 'k', null)
+  sound.onclick = () => {
     prefs.audio = !prefs.audio
     enable(prefs.audio, prefs.volume)
-    audioLabel()
-    if (!prefs.audio) interrupt()
-    else if (world.hidden) voice()
-    festival(place === 5 && prefs.audio)
+    soundLabel()
+    lastScore = null
+    if (mode === 'film') line(c, n)
+    else cue(mode === 'fight' ? 'time' : story[c].score)
   }
   $('#exitFilm').onclick = () => {
-    save()
-    interrupt()
-    events.abort()
+    cancel()
     closed = true
-    festival(false)
+    clearTimeout(idleTimer)
+    score('')
+    events.abort()
     set.stop()
+    set.cancelFight()
     screen.hidden = true
     onExit()
   }
   window.addEventListener(
     'keydown',
     (e) => {
-      if (menu.open || e.target === field || e.ctrlKey || e.metaKey) return
+      if (menu.open || e.metaKey || e.ctrlKey) return
       const k = e.key.toLowerCase()
-      if (!world.hidden) {
+      if (mode === 'world') {
         outdoor.keys.add(k)
-        if (k === 'e' && near) meet(near)
-        if (k === 'v' && !e.repeat) outdoor.view()
-      } else if (k === 'arrowright' && !e.repeat && !next.hidden) advance()
+        if (!e.repeat && k === 'v') outdoor.view()
+        if (!e.repeat && k === 'f') outdoor.drive()
+        if (!e.repeat && k === 'e' && !$('#arrived').hidden) $('#arrived').click()
+      } else if (mode === 'film' && !e.repeat) {
+        controls()
+        if (k === ' ') {
+          e.preventDefault()
+          pause(!paused)
+        }
+        if (k === 'arrowright') step()
+        if (k === 'arrowleft') previous()
+      }
     },
     { signal: events.signal },
   )
   window.addEventListener('keyup', (e) => outdoor.keys.delete(e.key.toLowerCase()), { signal: events.signal })
   window.addEventListener('blur', () => outdoor.keys.clear(), { signal: events.signal })
-  if (wsURL) ai = true
-  else if (!window.gameFiles)
-    fetch('/api/dialogue')
-      .then((r) => r.json())
-      .then((v) => {
-        if (!closed) ai = !!v.available
-      })
-      .catch(() => {})
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden && mode === 'film' && !waiting) pause(true)
+    },
+    { signal: events.signal },
+  )
   screen.hidden = false
-  audioLabel()
+  set.quality(ultra)
   set.play()
-  seq = sequence(s)
-  if (s.done) explore(s.lastSite ?? 13)
-  else chapter(s.chapter, true)
+  line(c, n, true)
 }

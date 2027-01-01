@@ -1,101 +1,41 @@
 import { chromium } from 'playwright-core'
 import { readFile, stat } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {
-  cast,
-  chapters,
-  fresh,
-  reply,
-  sequence,
-  mutual,
-  decide,
-  direction,
-  sites,
-  placeAt,
-} from '../src/heart.js'
-const script = JSON.parse(await readFile('src/dialogue.json', 'utf8'))
-assert.equal(chapters.length, 15)
-for (const [clip, [speaker, text, translation]] of Object.entries(script)) {
-  assert.ok(cast[speaker])
-  assert.match(text, /[஀-௿]/)
-  assert.ok(translation.length)
-  assert.ok((await stat('public/iru' + clip + '.mp3')).size > 3000)
-}
-for (const id in cast) {
-  const s = fresh()
-  for (let i = 0; i < 24; i++) assert.ok(sites[placeAt(id, i)])
-  for (s.chapter = 0; s.chapter < 15; s.chapter++) {
-    for (const clip of sequence(s)) assert.ok(script[clip])
-    for (const t of [
-      '',
-      'love you',
-      'நன்றி',
-      'நண்பன்',
-      'sorry',
-      'what?',
-      'சூப்பர்',
-      'joke',
-      'I promise',
-      'no',
-      'sad',
-      'like',
-      'hi',
-      'idiot',
-      'remember',
-    ]) {
-      const { clip, refs } = reply(s, id, t)
-      assert.ok(script[clip], clip)
-      assert.equal(direction(s, clip, script, refs).character, id)
-    }
+const story = JSON.parse(await readFile('src/days.json', 'utf8'))
+assert.equal(story.length, 17)
+const lines = story.flatMap((s) => s.lines)
+assert.equal(lines.length, 67)
+for (const [index, [id, no, ...translations]] of lines.entries()) {
+  assert.equal(no, index)
+  assert.ok(['you', 'ar', 'b', 'k'].includes(id))
+  for (const [j, lang] of ['en', 'ta', 'kn', 'hi'].entries()) {
+    assert.match(translations[j], [/[A-Za-z]/, /[஀-௿]/, /[ಀ-೿]/, /[ऀ-ॿ]/][j])
+    assert.ok((await stat('public/' + lang + 'd' + index + '.mp3')).size > 2300)
   }
 }
-const state = fresh()
-state.chapter = 5
-reply(state, 'k', 'I want to fly planes')
-assert.equal(state.people.k.memories[0].type, 'dream')
-assert.equal(reply(state, 'b', 'remember?').refs.length, 0)
-assert.equal(reply(state, 'k', 'remember?').clip, 'kRecall')
-state.chapter = 8
-reply(state, 'k', 'sorry')
-assert.equal(state.conflict, 'open')
-reply(state, 'k', 'I missed the train because of rain')
-assert.equal(state.conflict, 'resolved')
-for (const id of ['b', 'k']) {
-  for (let i = 0; i < 5; i++) reply(state, id, 'I support you ' + i)
-  assert.ok(mutual(state, id))
-  assert.equal(decide(state, id), id)
-  reply(state, id, 'just friends')
-  assert.equal(decide(state, id), 'time')
-}
-for (const option of ['solo', 'friends', 'time']) assert.equal(decide(state, option), option)
-console.log('Story, audio inventory, trust, memory isolation, explanation and routes OK')
+console.log('67 lines × 4 languages and 17 chapters')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
 })
 try {
-  const p = await browser.newPage({ viewport: { width: 1024, height: 600 }, hasTouch: true })
-  p.setDefaultTimeout(90000)
+  const p = await browser.newPage({ viewport: { width: 1040, height: 616 }, hasTouch: true })
+  p.setDefaultTimeout(100000)
   const errors = []
-  p.on('pageerror', (e) => errors.push(e.stack))
+  p.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.log('Page error', e.message.slice(0, 250))
+  })
   p.on('console', (m) => {
-    if (m.type() === 'error' || /unavailable/.test(m.text())) errors.push(m.text())
+    if (m.type() === 'error' || m.text().includes('unavailable'))
+      (console.log('Console', m.text().slice(0, 360)), errors.push(m.text().slice(0, 220)))
   })
   await p.addInitScript(() => {
-    const start = AudioBufferSourceNode.prototype.start
-    // Exercise interim ta-IN transcription UI without sending microphone audio.
-    window.SpeechRecognition = class {
-      start() {
-        if (!this.interimResults || this.lang !== 'ta-IN') throw Error('Need Tamil streaming recognition')
-        this.onresult({ results: [[{ transcript: 'நன்றி' }]] })
-        this.onend()
-      }
-      abort() {}
-    }
-    window.voices = []
-    AudioBufferSourceNode.prototype.start = function (...params) {
-      if (this.onended) window.voices.push(this)
-      return start.apply(this, params)
+    const fn = AudioBufferSourceNode.prototype.start
+    window.sounds = []
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.onended) window.sounds.push(this)
+      return fn.apply(this, args)
     }
   })
   if (!process.env.GAME_URL)
@@ -104,99 +44,111 @@ try {
         ? r.fulfill({ contentType: 'text/html', path: 'offline/Monsoon-Drive.html' })
         : r.abort(),
     )
-  await p.goto((process.env.GAME_URL || 'http://localhost:5173/') + '#tamil')
-  await p.evaluate(() => {
-    localStorage['drive-story'] = '{"index":2,"trust":1}'
-  })
+  await p.goto((process.env.GAME_URL || 'http://localhost:5173/') + '#again')
   const click = (s) => p.locator(s).evaluate((el) => el.click())
-  const text = (s) => p.locator(s).textContent()
+  const read = (s) => p.locator(s).textContent()
   const shot = async (name) => {
     if (process.env.SHOTS) {
-      await p.waitForTimeout(620)
+      await p.waitForTimeout(590)
       await p.screenshot({ path: process.env.SHOTS + '/' + name + '.jpg' })
     }
   }
-  const jump = async (i) => {
+  const jump = async (n) => {
     await click('#chapterList')
-    await click('[data-chapter="' + i + '"]')
+    await click('[data-chapter="' + n + '"]')
   }
-  const send = async (t) => {
-    await p.fill('#speech', t)
-    await click('#send')
+  await shot('title')
+  await click('#tamil')
+  assert.equal(await p.locator('#editions button').count(), 5)
+  assert.ok(await p.isVisible('#language'))
+  await shot('languages')
+  assert.equal(await p.isChecked('#interactive'), false)
+  await click('[data-lang="ta"]')
+  await p.waitForSelector('#words:visible')
+  await p.waitForFunction(() => window.sounds.length > 0)
+  await shot('leo')
+  if (process.env.CONTINUOUS) {
+    for (const [i, [who, id]] of lines.entries()) {
+      await p.waitForFunction((i) => window.sounds.length >= i + 1, i)
+      const caption = await read('#words')
+      assert.equal(caption, lines[i][3])
+      if (i % 5 === 0) console.log('Playing', i)
+      if ([3, 11, 23, 32, 37, 52, 57, 58, 60, 65].includes(i)) await shot('scene' + i)
+    }
+    await p.waitForSelector('#ending:visible')
+    assert.deepEqual(errors, [])
+    console.log('Continuous Tamil playback reached ending')
+  } else {
+    if (process.env.UHD) {
+      await p.setViewportSize({ width: 960, height: 540 })
+      await click('#edition')
+      await p.getByText('Adaptive resolution', { exact: true }).evaluate((el) => el.click())
+      await p.waitForFunction(
+        () =>
+          document.querySelector('#cinema canvas').width === 3840 &&
+          document.querySelector('#cinema canvas').height === 2160,
+      )
+      await p.getByText('4K · On', { exact: true }).evaluate((el) => el.click())
+      await click('#dismiss')
+      console.log('3840 x 2160 buffer OK')
+    }
+    await click('#previous')
+    await jump(4)
+    await shot('future')
+    await click('#hold')
+    assert.equal(await read('#hold'), 'Play')
+    await click('#hold')
+    await click('#replayLine')
+    for (const [j, k] of ['en', 'ta', 'kn', 'hi', 'mix'].entries()) {
+      await click('#edition')
+      await click('[data-language="' + k + '"]')
+      assert.equal(await read('#words'), story[4].lines[0][2 + (j === 4 ? 1 : j)])
+    }
+    await click('#advance')
+    assert.match(await read('#words'), /[ಀ-೿]/)
+    await click('#filmSound')
+    console.log('Audio, language switch, replay, pause OK')
+    await jump(6)
+    await click('#actionScene')
+    await p.waitForFunction(() => document.querySelector('#drive').textContent === 'Get off')
+    await shot('bike')
+    await p.keyboard.down('w')
+    await p.waitForTimeout(850)
+    await p.keyboard.up('w')
+    await click('#drive')
+    await p.waitForFunction(() => document.querySelector('#drive').textContent === 'Ride bike')
+    await click('#resume')
+    if (process.env.SHOTS) {
+      await jump(8)
+      await shot('call')
+      await jump(12)
+      await click('#advance')
+      await shot('nightRide')
+    }
+    await jump(10)
+    await click('#actionScene')
+    await p.waitForSelector('#battle:visible')
+    await shot('drone')
+    await click('#standDown')
+    assert.equal(await read('#speaker'), 'Arjun')
+    await jump(14)
+    await click('#actionScene')
+    assert.match(await read('#location'), /2027/)
+    await shot('bus')
+    await p.setViewportSize({ width: 390, height: 844 })
+    await jump(7)
+    await shot('love')
+    await jump(16)
+    for (let i = 0; i < 4; i++) await click('#advance')
+    assert.ok(await p.isVisible('#ending'))
+    await click('#wander')
+    await p.waitForSelector('#walkUI:visible')
+    await shot('roam')
+    await click('#exitFilm')
+    assert.equal(await p.isVisible('#cinema'), false)
+    assert.deepEqual(errors, [])
+    console.log('Bike, dismount, encounter, reset, ending and free roam OK')
   }
-  const get = () => p.evaluate(() => JSON.parse(localStorage['iru-v1']))
-  await shot('start')
-  await click('#tamil')
-  await p.waitForSelector('#words:visible', { timeout: 30000 }).catch((e) => {
-    throw Error(errors.join(' ') || e)
-  })
-  await p.waitForFunction(() => window.voices.length > 0)
-  await shot('opening')
-  await click('#replayLine')
-  await p.waitForFunction(() => window.voices.length > 1)
-  assert.ok(await p.evaluate(() => !voices[0].onended))
-  await click('#record')
-  assert.equal(await p.inputValue('#speech'), 'நன்றி')
-  await click('#send')
-  await shot('bijili')
-  assert.equal((await get()).people.b.memories.length, 1)
-  await jump(5)
-  await click('#advance')
-  await shot('kayal')
-  await send('எனக்கு பறக்க ஆசை')
-  assert.equal((await get()).people.k.memories[0].type, 'dream')
-  await click('#exitFilm')
-  await click('#tamil')
-  assert.equal((await get()).chapter, 5)
-  await click('#journal')
-  assert.match(await text('#entries'), /பறக்க/)
-  await click('#dismiss')
-  await click('#mapList')
-  await click('[data-person="r"]')
-  assert.equal(await text('#speaker'), 'Ravi')
-  await send('hello')
-  assert.equal((await get()).errand.place, 3)
-  await click('#advance')
-  await p.waitForSelector('#walkUI:visible')
-  await shot('outdoor')
-  await p.keyboard.down('w')
-  await p.waitForTimeout(840)
-  await p.keyboard.up('w')
-  await click('#view')
-  await p.waitForFunction(() => document.querySelector('#view').innerText === 'Third person')
-  await click('#mapList')
-  await click('[data-site="3"]')
-  await p.waitForFunction(() => !JSON.parse(localStorage['iru-v1']).errand)
-  await jump(7)
-  await shot('festival')
-  await click('#advance')
-  await send('I promise')
-  await click('#advance')
-  await click('#advance')
-  await click('#advance')
-  assert.match(await text('#translation'), /waited for you/)
-  assert.equal((await get()).chapter, 8)
-  await send('மன்னிச்சிடு')
-  assert.equal((await get()).conflict, 'open')
-  await send('என்னால வேலை முடிஞ்சு வர முடியல')
-  assert.equal((await get()).conflict, 'resolved')
-  await jump(13)
-  await click('#advance')
-  await click('#paths button:nth-child(3)')
-  assert.equal((await get()).route, 'friends')
-  await click('#advance')
-  await click('#advance')
-  assert.match(await text('#translation'), /tea/)
-  await click('#advance')
-  await p.waitForSelector('#walkUI:visible')
-  assert.ok((await get()).done)
-  await p.setViewportSize({ width: 390, height: 844 })
-  await jump(3)
-  await shot('mobile')
-  await click('#exitFilm')
-  assert.equal(await p.evaluate(() => JSON.parse(localStorage['drive-story']).index), 2)
-  assert.deepEqual(errors, [])
-  console.log('Browser checks passed')
 } finally {
   await browser.close()
 }

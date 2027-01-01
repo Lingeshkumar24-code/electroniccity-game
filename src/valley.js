@@ -1,9 +1,11 @@
 import * as T from 'three'
-import { sites, placeAt, cast } from './heart'
-import { box, cyl, mesh, paint, group, batch } from './models'
-import { footfall, ambience, festival } from './audio'
+import { sites, placeAt } from './heart'
+import { vehicle, box, cyl, mesh, paint, group, batch } from './models'
+import { roadBike } from './props'
+import { neighbourhood, createRadar } from './street-life'
+import { play, footfall, ambience } from './audio'
 
-export function createValley(people, renderer, lettering) {
+export function createValley(people, renderer, lettering, software) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(60, 1, 0.035, 270)
   const ground = group(scene),
@@ -52,6 +54,16 @@ export function createValley(people, renderer, lettering) {
     clouds.mapping = T.EquirectangularReflectionMapping
     clouds.needsUpdate = true
     scene.background = clouds
+    if (!software) {
+      const small = document.createElement('canvas')
+      small.width = 512
+      small.height = 256
+      small.getContext('2d').drawImage(clouds.image, 0, 0, 512, 256)
+      const tex = new T.CanvasTexture(small)
+      tex.mapping = T.EquirectangularReflectionMapping
+      tex.colorSpace = T.SRGBColorSpace
+      scene.environment = tex
+    }
   }
   for (let i = -2; i <= 2; i++) {
     box(ground, lanes[0], 20, -0.029, 40 * i, 180, 0.05, 7)
@@ -105,7 +117,7 @@ export function createValley(people, renderer, lettering) {
       }
       for (const side of [-1, 1])
         box(ground, m, x, h + 0.28, z - 8 + side * 1.76, w + 0.62, 0.3, 4.14).rotation.x = side * 0.29
-      if (i === 12)
+      if (i === 12 || i === 13)
         for (let j = 0; j < 9; j++)
           box(
             ground,
@@ -117,7 +129,7 @@ export function createValley(people, renderer, lettering) {
             0.76,
             5 - j * 0.47,
           )
-      if (i === 1) {
+      if (i === 14) {
         cyl(ground, metal, x, 15, z - 8, 0.12, 10)
         mesh(ground, new T.SphereGeometry(0.45), light, x, 20, z - 8)
       }
@@ -195,7 +207,32 @@ export function createValley(people, renderer, lettering) {
     blocks.push([x, 25, 5.85, 2.05])
   }
   for (let j = 0; j < 3; j++) box(ground, metal, 40, 0.07, 25 + j - 1, 60, 0.15, 0.15)
+  const streets = neighbourhood(scene, blocks, random, lettering, software)
+  const radar = createRadar()
   batch(ground)
+  ground.traverse((o) => {
+    if (o.isMesh) {
+      o.receiveShadow = true
+      o.castShadow = !lanes.includes(o.material) && o.material !== water
+    }
+  })
+  if (!software) {
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFSoftShadowMap
+    sun.castShadow = true
+    scene.add(sun.target)
+    Object.assign(sun.shadow.camera, { left: -19, right: 19, bottom: -19, top: 19, near: 1, far: 94 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.032
+    sun.shadow.bias = -0.0004
+    sun.shadow.mapSize.set(1024, 1024)
+  }
+  const auto = roadBike(scene)
+  const headlights = new T.SpotLight(0xffe1ac, 0, 22, 0.5, 0.46, 1.42)
+  auto.add(headlights, headlights.target)
+  headlights.position.set(0, 0.73, 1.28)
+  headlights.target.position.set(0, -0.65, 9)
+  auto.visible = false
   const coords = new Float32Array(2400 * 6)
   for (let i = 0; i < coords.length; i += 6) {
     coords[i + 3] = coords[i] = random() * 32 - 16
@@ -236,12 +273,74 @@ export function createValley(people, renderer, lettering) {
     place,
     wet,
     stamp = '',
+    sit = false,
+    trip = {},
+    speed = 0,
+    driving = false,
+    partnerStride = 0,
+    pitch = 0
+  const drivingPosition = new T.Vector3()
+  function obstructed(x, z, b = 0) {
+    return (
+      x < -62 ||
+      x > 99 ||
+      z < -96 ||
+      z > 98 ||
+      blocks.some(([a, c, w, d]) => Math.abs(x - a) < w + b && Math.abs(z - c) < d + b)
+    )
+  }
+  function rider(actor, driver) {
+    const { legs, knees, feet, body, arms, elbows } = actor.userData
+    body.rotation.x = driver ? 0.2 : 0.11
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1
+      legs[i].rotation.set(-1.09, side * 0.24, side * 0.25)
+      knees[i].rotation.x = 1.87
+      feet[i].rotation.x = -0.79
+      arms[i].rotation.set(driver ? -0.95 : -0.48, 0, side * 0.13)
+      elbows[i].rotation.x = driver ? -0.51 : -1.03
+    }
+  }
+  function drive() {
+    if (!driving && obstructed(hero.position.x, hero.position.z, 1)) {
+      document.querySelector('#task').textContent = 'Move into the road to ride'
+      return
+    }
+    if (driving) {
+      const side = [1, -1].find(
+        (k) =>
+          !obstructed(hero.position.x + k * Math.cos(yaw) * 1.6, hero.position.z + k * Math.sin(yaw) * 1.6),
+      )
+      if (!side) return
+      hero.position.x += side * Math.cos(yaw) * 1.6
+      hero.position.z += side * Math.sin(yaw) * 1.6
+      if (trip.partner) people[trip.partner].position.copy(hero.position)
+    }
+    play('door', 0.55)
+    driving = !driving
+    auto.visible = driving
+    speed = amount = 0
     sit = false
-  function start(i, s, update) {
+    stamp = ''
+  }
+  const lerpAngle = (current, goal, k) =>
+    current + Math.atan2(Math.sin(goal - current), Math.cos(goal - current)) * k
+  function start(i, s, update, journey) {
+    trip = journey || {}
+    speed = 0
+    pitch = 0
+    driving = false
+    auto.visible = false
+    partnerStride = 0
     state = s
     notify = update
     keys.clear()
-    yaw = 0
+    const dx = (sites[trip.destination]?.[1] ?? sites[i][1]) - sites[i][1]
+    yaw = dx
+      ? (Math.sign(dx) * Math.PI) / 2
+      : trip.destination !== undefined && sites[trip.destination][2] > sites[i][2]
+        ? Math.PI
+        : 0
     place = -1
     stamp = ''
     sit = false
@@ -249,9 +348,18 @@ export function createValley(people, renderer, lettering) {
     for (const actor of Object.values(people)) {
       scene.add(actor)
       actor.visible = true
+      actor.userData.site = -1
+      actor.userData.round = actor.userData.gaze = 0
     }
     hero.position.set(sites[i][1], 0, sites[i][2] + 2)
-    hero.rotation.y = Math.PI
+    hero.rotation.y = Math.PI - yaw
+    if (trip.partner) {
+      const pal = people[trip.partner]
+      pal.position.copy(hero.position)
+      pal.position.x += 1.05 * Math.cos(yaw)
+      pal.position.z += 1.05 * Math.sin(yaw)
+      pal.rotation.y = Math.PI - yaw
+    }
   }
   function frame(dt, t, aspect) {
     const pos = hero.position
@@ -265,22 +373,49 @@ export function createValley(people, renderer, lettering) {
       day = T.MathUtils.clamp(Math.sin(a) * 1.6 + 0.34, 0, 1)
     const run = keys.has('shift'),
       turn = Number(keys.has('d')) - Number(keys.has('a'))
-    yaw += turn * dt * 1.85
     const walk = Number(keys.has('w')) - Number(keys.has('s'))
     if (walk) sit = false
-    amount = T.MathUtils.lerp(amount, Math.abs(walk), 1 - Math.exp(-dt * 12))
-    const step = dt * (run ? 6 : 2.85) * walk
-    const x = T.MathUtils.clamp(pos.x + step * Math.sin(yaw), -62, 99),
-      z = T.MathUtils.clamp(pos.z - step * Math.cos(yaw), -96, 98)
-    if (!blocks.some(([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d)) pos.set(x, 0, z)
-    const prev = stride
-    stride += amount * dt * (run ? 12 : 8)
-    if (Math.floor(prev / Math.PI) !== Math.floor(stride / Math.PI)) footfall(run)
-    hero.rotation.y = Math.PI - yaw
+    const targetSpeed = driving ? walk * (walk < 0 ? 4 : 12) : walk * (run ? 5.1 : 1.84)
+    speed = T.MathUtils.damp(speed, targetSpeed, driving ? (walk ? 1.48 : 3.1) : 11, dt)
+    if (Math.abs(speed) < 0.025) speed = 0
+    yaw += turn * dt * (driving ? Math.sign(speed) * Math.min(1.37, Math.abs(speed) * 0.4) : 2.08)
+    const step = speed * dt,
+      prev = stride,
+      lastX = pos.x,
+      lastZ = pos.z
+    const dx = step * Math.sin(yaw),
+      dz = -step * Math.cos(yaw)
+    if (!obstructed(pos.x + dx, pos.z, driving ? 0.96 : 0)) pos.x += dx
+    if (!obstructed(pos.x, pos.z + dz, driving ? 0.96 : 0)) pos.z += dz
+    const travel = Math.hypot(pos.x - lastX, pos.z - lastZ)
+    if (travel < Math.abs(step) * 0.1) speed = 0
+    const sprint = !driving && Math.abs(speed) > 2.8
+    amount = T.MathUtils.damp(amount, Math.min(1, travel / Math.max(0.0001, dt * 1.45)), 13, dt)
+    stride += travel * (sprint ? 2.87 : 4.9)
+    if (!driving && Math.floor(prev / Math.PI) !== Math.floor(stride / Math.PI)) footfall(sprint)
+    const heading = Math.PI - yaw + (speed < 0 && !driving ? Math.PI : 0)
+    if (speed || first || driving)
+      hero.rotation.y = lerpAngle(hero.rotation.y, heading, 1 - Math.exp(-dt * 13))
     hero.visible = !first
     stool.visible = sit
     stool.position.copy(pos)
-    hero.userData.pose(t, stride, amount, run, 0, sit)
+    hero.userData.pose(t, stride, driving ? 0 : amount, sprint, 0, sit || driving, driving)
+    if (driving) {
+      auto.position.copy(pos)
+      auto.position.y = 0.03 + Math.sin(stride * 2) * 0.009 * amount
+      auto.rotation.y = Math.PI - yaw
+      auto.rotation.z = T.MathUtils.damp(auto.rotation.z, 0.004 * speed * turn, 6, dt)
+      auto.userData.roll(travel * Math.sign(speed), turn, dt)
+      auto.visible = !first
+      headlights.intensity = (1 - day) * 42
+      rider(hero, true)
+      hero.rotation.y = auto.rotation.y
+      drivingPosition.set(0, 0.38, -0.095).applyQuaternion(auto.quaternion)
+      pos.add(drivingPosition)
+    } else {
+      hero.userData.body.rotation.z -= turn * 0.078 * amount
+      hero.userData.head.rotation.y += turn * -0.19
+    }
     let best = Infinity,
       near = '',
       dist = 5,
@@ -292,22 +427,77 @@ export function createValley(people, renderer, lettering) {
         idx = i
       }
     })
-    const storm = idx === 15 || Math.floor(hour + state.day * 3) % 5 === 1
+    const storm = trip.storm || idx === 15 || Math.floor(hour + state.day * 3) % 5 === 1
     if (idx !== place || storm !== wet) {
       for (const lane of lanes) lane.roughness = storm ? 0.29 : 0.84
       wet = storm
       place = idx
-      ambience(wet ? 1 : 0, null)
-      festival(idx === 5)
     }
     let n = 0
+    const partner = people[trip.partner]
+    streets.update(dt, t, pos, partner?.position, day, wet)
+    ambience(wet ? 1 : 0, driving ? speed : null, {
+      listener: pos,
+      yaw,
+      traffic: streets.traffic,
+      train: { x: 40, z: 25 },
+      time: t,
+      valley: true,
+      auto: false,
+      accelerating: walk > 0,
+    })
     for (const [id, actor] of Object.entries(people)) {
-      if (actor !== hero) {
+      if (actor === partner) {
+        actor.visible = true
+        if (driving) {
+          actor.position.set(0, 0.4, -0.523).applyQuaternion(auto.quaternion).add(auto.position)
+          actor.rotation.y = auto.rotation.y
+          actor.userData.pose(t + 1, 0, 0, false, 0, true)
+          rider(actor, false)
+        } else {
+          // Stay beside Lingesh, fall behind at narrow corners and stop facing him.
+          const facing = hero.rotation.y
+          const target = actor.userData.follow || (actor.userData.follow = new T.Vector3())
+          target.set(pos.x - Math.cos(facing) * 1.03, 0, pos.z + Math.sin(facing) * 1.03)
+          if (obstructed(target.x, target.z))
+            target.set(pos.x - Math.sin(facing), 0, pos.z - Math.cos(facing))
+          const gap = actor.position.distanceTo(target)
+          const moved = Math.min(dt * 6.3, gap * (1 - Math.exp(-dt * 8)))
+          const dir = Math.atan2(target.x - actor.position.x, target.z - actor.position.z)
+          if (gap > 0.015) {
+            const x = actor.position.x + Math.sin(dir) * moved,
+              z = actor.position.z + Math.cos(dir) * moved
+            if (!obstructed(x, z)) actor.position.set(x, 0, z)
+            else if (gap > 3) actor.position.copy(target)
+          }
+          const looking = Math.atan2(pos.x - actor.position.x, pos.z - actor.position.z)
+          actor.rotation.y = lerpAngle(actor.rotation.y, moved > 0.006 ? dir : looking, 1 - Math.exp(-dt * 7))
+          partnerStride += moved * (sprint ? 2.87 : 4.9)
+          actor.userData.pose(t + 1, partnerStride, Math.min(1, moved / Math.max(0.001, dt * 1.46)), sprint)
+          if (moved > 0.006) actor.userData.head.rotation.y += 0.26 * Math.max(0, Math.sin(t * 1.4))
+          if (!speed && !sit) hero.userData.head.rotation.y -= 0.28
+          if (pos.distanceTo(actor.position) < 4) {
+            near = id
+            dist = 1.4
+          }
+        }
+      } else if (actor !== hero) {
         const site = placeAt(id, hour),
           [, x, z] = sites[site]
         const phase = t * 0.63 + n++ * 2.39,
           vel = Math.cos(phase)
-        actor.position.set(x + Math.sin(phase) * 1.55 + (n % 2 ? 0.65 : -0.65), 0, z - 1.8 + n * 0.16)
+        const previous = actor.position.x
+        if (actor.userData.site !== site) {
+          actor.position.set(x + (n % 2 ? 0.74 : -0.74), 0, z - 2.8 + n * 0.16)
+          actor.userData.site = site
+        } else if (pos.distanceTo(actor.position) > 3.3) {
+          actor.position.x = T.MathUtils.damp(
+            previous,
+            x + Math.sin(phase) * 1.66 + (n % 2 ? 0.74 : -0.74),
+            2,
+            dt,
+          )
+        }
         const d = pos.distanceTo(actor.position)
         if (d < dist) {
           near = id
@@ -315,20 +505,43 @@ export function createValley(people, renderer, lettering) {
         }
         actor.visible = d < 42
         if (actor.visible) {
-          actor.rotation.y =
-            d < 4 ? Math.atan2(pos.x - actor.position.x, pos.z - actor.position.z) : Math.atan(vel * 6)
-          actor.userData.pose(t + n, t * 5, d < 4 ? 0 : Math.abs(vel) * 0.65, false)
+          const moved = Math.min(dt * 1.4, Math.abs(actor.position.x - previous))
+          actor.userData.distance = (actor.userData.distance || 0) + moved
+          const dir =
+            d < 3.3
+              ? Math.atan2(pos.x - actor.position.x, pos.z - actor.position.z)
+              : Math.sign(actor.position.x - previous) * 1.57
+          actor.rotation.y = lerpAngle(actor.rotation.y, dir, 1 - Math.exp(-dt * 7))
+          actor.userData.pose(
+            t + n,
+            actor.userData.distance * 5.6,
+            Math.min(1, moved / Math.max(0.001, dt * 1.4)),
+            false,
+          )
+        }
+      }
+      if (actor.userData.strands) {
+        actor.userData.strands.rotation.x = 0.03 * Math.sin(t * 2.2) + amount * 0.064 * Math.sin(stride)
+        if (actor.userData.braid) {
+          actor.userData.braid.rotation.z = 0.044 * Math.sin(t * 2.13) + 0.08 * amount * Math.sin(stride)
+          actor.userData.shawl.rotation.z = 0.026 * Math.cos(t * 2) + amount * 0.042 * Math.cos(stride)
         }
       }
       shadows[id].position.copy(actor.position)
       shadows[id].position.y = 0.018
       shadows[id].visible = actor.visible
     }
-    const key = [place, wet, Math.floor(hour * 12), near, first, sit, best < 6].join()
+    if (driving) near = ''
+    const meters = radar(pos, yaw, sites[trip.destination])
+    const key = [place, wet, driving, meters, Math.floor(hour * 12), near, first, sit, best < 6].join()
     if (key !== stamp) {
       stamp = key
-      notify(place, near, wet, first, sit, best)
+      notify(place, near, wet, first, sit, best, driving, meters)
     }
+    if (driving) {
+      shadows.you.scale.set(1.7, 3, 1)
+      shadows.you.rotation.z = auto.rotation.y
+    } else shadows.you.scale.setScalar(1)
     lantern.position.set(sites[place][1] + 1, 3, sites[place][2] - 2)
     lantern.intensity = 18 * (1 - day) + 2
     wheel.rotation.z = t * 0.17
@@ -345,40 +558,69 @@ export function createValley(people, renderer, lettering) {
     scene.fog.density = wet ? 0.026 : 0.012
     fill.intensity = 1.18 + lightLevel * 0.78
     sun.intensity = 0.52 + lightLevel * 1.6
-    sun.position.set(-Math.cos(a), Math.abs(Math.sin(a)), day > 0 ? -0.4 : 0.5)
-    glow.position.copy(sun.position).multiplyScalar(118).add(pos)
+    scene.environmentIntensity = 0.1 + 0.34 * lightLevel
+    const offset = 1 + Math.abs(Math.sin(a)) * 1.6
+    sun.target.position.copy(pos)
+    sun.position
+      .set(-Math.cos(a), offset, day > 0 ? -0.7 : 0.5)
+      .normalize()
+      .multiplyScalar(43)
+      .add(pos)
+    glow.position.set(-Math.cos(a), Math.sin(a), -0.4).multiplyScalar(118).add(pos)
     glow.visible = !wet && day > 0
     // Pull the following camera forward when a facade is between it and Lingesh.
     let distance = 0
     if (!first)
-      for (let q = 0.1; q <= 4.11; q += 0.1) {
+      for (let q = 0.1; q <= (driving ? 6.42 : 3.53); q += 0.1) {
         const cx = pos.x - Math.sin(yaw) * q,
           cz = pos.z + Math.cos(yaw) * q
         if (blocks.some(([a, b, w, d]) => Math.abs(cx - a) < w + 0.22 && Math.abs(cz - b) < d + 0.22)) break
         distance = q
       }
-    const close = distance < 0.68
+    const close = distance < (driving ? 2 : 0.68)
+    if (close && driving) auto.visible = false
     if (close) {
       hero.visible = false
       shadows.you.visible = false
     }
-    const h = sit ? 1.2 : 1.65
-    camera.position.set(
-      pos.x - Math.sin(yaw) * distance,
-      h + (close ? 0 : 0.8),
-      pos.z + Math.cos(yaw) * distance,
+    const groupView = partner && !driving && !close
+    const lateral = groupView ? 0.47 : 0
+    const h = (sit ? 1.28 : 1.65) + (first && !driving ? 0.024 * amount * Math.sin(stride * 2) : 0)
+    camera.fov = T.MathUtils.damp(
+      camera.fov,
+      (driving ? 62 : groupView && aspect < 0.7 ? 65 : 54) + Math.abs(speed) * 0.54,
+      4,
+      dt,
     )
-    camera.lookAt(pos.x + Math.sin(yaw) * 3, h - (close ? 0.08 : 0.64), pos.z - Math.cos(yaw) * 3)
+    camera.position.set(
+      pos.x - Math.sin(yaw) * distance + Math.cos(yaw) * lateral,
+      h + (close ? 0 : (driving ? 1.88 : 0.56) + pitch),
+      pos.z + Math.cos(yaw) * distance + Math.sin(yaw) * lateral,
+    )
+    camera.lookAt(
+      pos.x + Math.sin(yaw) * 3 + Math.cos(yaw) * lateral,
+      h - (close ? 0.08 + pitch : 1.18),
+      pos.z - Math.cos(yaw) * 3 + Math.sin(yaw) * lateral,
+    )
     camera.aspect = aspect
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
+    if (driving) pos.sub(drivingPosition)
   }
   return {
+    get driving() {
+      return driving
+    },
     surfaces,
+    drive,
+    walls: streets.walls,
     start,
     frame,
     keys,
-    turn: (dx) => (yaw += dx * 0.006),
+    turn: (dx, dy) => {
+      yaw += dx * 0.006
+      pitch = T.MathUtils.clamp(pitch + dy * 0.005, -0.67, 1.6)
+    },
     view: () => (first = !first),
     sit: () => (sit = !sit),
   }
