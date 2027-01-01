@@ -97,7 +97,7 @@ try {
     await press('e')
     if (i === 0) {
       await page.waitForFunction(() => window.playback.measured)
-      assert.equal(await page.locator('[lang=kn]').textContent(), script['0a0'])
+      assert.equal(await page.locator('.talk [lang=kn]').textContent(), script['0a0'])
       const before = await page.evaluate(() => window.playback.effects)
       await click('#repeat')
       await page.waitForFunction((n) => window.playback.effects > n, before)
