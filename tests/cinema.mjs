@@ -99,13 +99,22 @@ try {
     assert.equal(await read('#hold'), 'Play')
     await click('#hold')
     await click('#replayLine')
+    // Select and inspect the same cue in one turn. Autoplay can progress
+    // between separate protocol calls on a software-rendered 4K frame.
     for (const [j, k] of ['en', 'ta', 'kn', 'hi', 'mix'].entries()) {
-      await click('#edition')
-      await click('[data-language="' + k + '"]')
-      assert.equal(await read('#words'), story[4].lines[0][2 + (j === 4 ? 1 : j)])
+      const captions = await p.evaluate((lang) => {
+        const press = (s) => document.querySelector(s).click()
+        press('#chapterList')
+        press('[data-chapter="4"]')
+        press('#edition')
+        press('[data-language="' + lang + '"]')
+        const first = document.querySelector('#words').textContent
+        press('#advance')
+        return [first, document.querySelector('#words').textContent]
+      }, k)
+      assert.equal(captions[0], story[4].lines[0][2 + (j === 4 ? 1 : j)])
+      assert.equal(captions[1], story[4].lines[1][2 + (j === 4 ? 2 : j)])
     }
-    await click('#advance')
-    assert.match(await read('#words'), /[ಀ-೿]/)
     await click('#filmSound')
     console.log('Audio, language switch, replay, pause OK')
     await jump(6)
