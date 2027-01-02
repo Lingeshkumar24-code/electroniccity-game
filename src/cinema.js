@@ -360,7 +360,7 @@ export async function premiere(prefs, onExit, edition) {
     entries.append(p)
   }
   $('#chapterList').onclick = () => {
-    list('Meendum Mudhal Murai')
+    list('Until We Meet Again')
     story.forEach((s, i) => {
       const el = button(entries, i + 1 + '  /  ' + s.year + '\n' + translate(s.title), () => line(i, 0, true))
       el.dataset.chapter = i

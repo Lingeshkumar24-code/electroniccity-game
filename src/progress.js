@@ -71,7 +71,7 @@ export function progress() {
   const story = load('again-map-v1')
   return [
     ['Electronic City', count('city', 6, city), 6],
-    ['Meendum Mudhal Murai', count('map', 17, story?.finished ? 17 : 0), 17],
+    ['Until We Meet Again', count('map', 17, story?.finished ? 17 : 0), 17],
     ['Kayal rides', count('rides', 2), 2],
     ['The Fourth Bell', count('bells', 4, load('fourth-bell-v1', 0)), 4],
     ['Office best', load('completed-1', 0), 3],

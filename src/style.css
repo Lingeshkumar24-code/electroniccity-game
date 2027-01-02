@@ -922,17 +922,16 @@ p {
   letter-spacing: 0.16em;
   color: #f7d18d;
 }
-#filmTitle [lang='ta'] {
-  font-size: min(5.45vw, 9.2vh);
-  line-height: 1.55;
+#filmTitle .storyName em {
+  display: block;
+  color: #ffcf87;
+}
+#filmTitle .storyName {
+  font-family: Georgia, 'Times New Roman', serif;
+  white-space: nowrap;
   margin: 0.21em 0 0.04em;
   letter-spacing: -0.055em;
   text-shadow: 0 5px 30px #110808bd;
-}
-#filmTitle b {
-  font: 600 1.12em 'Barlow Condensed';
-  text-transform: uppercase;
-  letter-spacing: 0.36em;
 }
 .premiere #tamil {
   order: -1;
@@ -1106,7 +1105,7 @@ p {
   transition: width 0.32s;
 }
 @media (orientation: portrait) {
-  #filmTitle [lang='ta'] {
+  #filmTitle .storyName {
     font-size: 9.5vw;
   }
   #filmTop {
@@ -1192,13 +1191,8 @@ p {
     linear-gradient(0deg, #0e1018ac, transparent 26%),
     url(/again.webp) center/cover;
 }
-.premiere #filmTitle b {
-  font-size: 1em;
-  letter-spacing: 0.22em;
-}
-.premiere #filmTitle [lang='ta'] {
-  font-weight: 700;
-  line-height: 1.35;
+.premiere #filmTitle .storyName {
+  font-weight: 400;
   margin-bottom: 0.18em;
 }
 #tamil span {
@@ -1391,7 +1385,7 @@ body:not(.premiere) #tamil {
     bottom: 11%;
     transform: none;
   }
-  .premiere #filmTitle [lang='ta'] {
+  .premiere #filmTitle .storyName {
     font-size: min(8vw, 5vh);
   }
   .premiere #filmTitle {
@@ -1441,7 +1435,7 @@ body:not(.premiere) #tamil {
     font-size: 11px;
     padding: 3px 7px;
   }
-  .premiere #filmTitle [lang='ta'] {
+  .premiere #filmTitle .storyName {
     font-size: 7vh;
   }
   .premiere #filmTitle {
@@ -1554,10 +1548,10 @@ body:not(.premiere) #tamil {
     linear-gradient(0deg, #031114aa, transparent 26%),
     url(/again.webp) center/cover;
 }
-.premiere #filmTitle [lang='ta'] {
-  font-size: min(5.25vw, 8.1vh);
-  letter-spacing: -0.05em;
-  line-height: 1.35;
+.premiere #filmTitle .storyName {
+  font-size: min(5.25vw, 9.2vh);
+  letter-spacing: -0.045em;
+  line-height: 1.03;
 }
 .premiere #filmTitle p {
   font:
@@ -1814,12 +1808,8 @@ body:not(.premiere) #tamil {
     bottom: 7%;
     top: auto;
   }
-  .premiere #filmTitle [lang='ta'] {
+  .premiere #filmTitle .storyName {
     font-size: min(8.5vw, 5.2vh);
-  }
-  .premiere #filmTitle b {
-    font-size: 3.7vw;
-    letter-spacing: 0.14em;
   }
   .premiere .modes {
     width: 80vw;

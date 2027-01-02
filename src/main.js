@@ -178,8 +178,8 @@ function help() {
     ['Ride nearby motorcycle', 'G'],
     ['Take nearby traffic vehicle', 'T'],
     ['Drive at the station', 'J'],
-    ['Meendum · Vehicles / bike', 'G / F'],
-    ['Meendum · Enter scene / sit', 'E / X'],
+    ['Story map · Vehicles / bike', 'G / F'],
+    ['Story map · Enter scene / sit', 'E / X'],
     ['The Fourth Bell · Use / flash', 'E / Space'],
     ['Character view', 'V'],
     ['Enter office or university', 'B'],
@@ -384,13 +384,13 @@ async function start(m) {
   }
 }
 function filmLink() {
-  document.title = ['#tamil', '#again', '#ride'].includes(location.hash)
-    ? 'Meendum Mudhal Murai · The Days Without You'
+  document.title = ['#tamil', '#again', '#ride', '#journey'].includes(location.hash)
+    ? $('#language small').textContent
     : 'Monsoon Drive · Electronic City'
   document.body.classList.toggle('premiere', ['#tamil', '#again'].includes(location.hash))
   $('#tamil span').textContent = ['#tamil', '#again'].includes(location.hash)
     ? 'Choose language'
-    : 'Meendum Mudhal Murai'
+    : 'Until We Meet Again'
 }
 filmLink()
 window.addEventListener('hashchange', filmLink)
@@ -465,13 +465,16 @@ for (const el of document.querySelectorAll('#editions button'))
     }
     language.close()
     mode = 'cinema'
+    const previousTitle = document.title
+    document.title = $('#language small').textContent
     $('#hud').hidden = true
     $('#home').hidden = true
     $('#loading').hidden = false
-    $('#loading h2').textContent = 'Meendum Mudhal Murai'
+    $('#loading h2').textContent = 'Until We Meet Again'
     $('#loading span').textContent = direct ? 'Getting the bike ready…' : 'Loading the film…'
     enable(prefs.audio, prefs.volume)
     const leave = () => {
+      document.title = previousTitle
       if (returnToCity) {
         mode = 'free'
         $('#hud').hidden = false
