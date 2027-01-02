@@ -4,12 +4,25 @@ export const rotated = () =>
   document.documentElement.classList.contains('wide-game') && innerHeight > innerWidth
 export const viewport = () => (rotated() ? [innerHeight, innerWidth] : [innerWidth, innerHeight])
 export const relative = (x, y) => (rotated() ? [y, -x] : [x, y])
+// A touchscreen laptop with a mouse still has a fine primary pointer.
+const coarse = matchMedia('(pointer: coarse)')
+export const touchControls = () => coarse.matches
+const applyInput = () => document.documentElement.classList.toggle('touch-input', touchControls())
+applyInput()
+coarse.addEventListener?.('change', applyInput)
+
+export function movementKey(event) {
+  const arrows = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }
+  const key = event.key.toLowerCase()
+  if (event.code?.startsWith('Key')) return event.code.slice(3).toLowerCase()
+  return arrows[key] || key
+}
 let owner = null,
   locked = false
 export function landscape(id, active) {
   if (active) {
     if (owner === id) return
-    if (!matchMedia('(pointer: coarse)').matches && !navigator.maxTouchPoints) return
+    if (!touchControls()) return
     owner = id
     document.documentElement.classList.add('wide-game')
     // CSS also handles iOS browsers that require a physical turn.

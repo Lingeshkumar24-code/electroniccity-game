@@ -1,4 +1,5 @@
-import { bindStick, pedals, landscape, relative } from './touch'
+import { load, save as writeProgress, award } from './progress'
+import { bindStick, pedals, landscape, relative, movementKey } from './touch'
 import { createRideUI } from './ride-ui'
 import story from './days.json'
 import { say, stopLine, play, ambience, score, prepareSound, enable, pauseLine } from './audio'
@@ -73,7 +74,7 @@ export async function premiere(prefs, onExit, edition) {
   const at = (a, b) => story[a]?.lines[b]
   if (edition.resume) {
     try {
-      const prev = JSON.parse(localStorage[key])
+      const prev = load(key)
       if (prev && !prev.finished && at(prev.chapter, prev.line)) {
         c = prev.chapter
         n = prev.line
@@ -88,9 +89,9 @@ export async function premiere(prefs, onExit, edition) {
     } catch {}
   }
   function save(finished = false) {
-    if (edition.returnToCity) return
+    if (edition.returnToCity || edition.ride != null) return
     try {
-      localStorage[key] = JSON.stringify({
+      writeProgress(key, {
         chapter: c,
         leg,
         line: n,
@@ -313,6 +314,7 @@ export async function premiere(prefs, onExit, edition) {
   function onward() {
     if (c === 10 && !done.has(10) && n < 2) return battle()
     done.add(c)
+    award('map', c)
     if (!story[c + 1]) return finish()
     navigate(c + 1)
   }
@@ -642,17 +644,20 @@ export async function premiere(prefs, onExit, edition) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (menu.open || e.metaKey || e.ctrlKey) return
+      if (menu.open || e.metaKey || e.ctrlKey || e.altKey) return
       if (mode === 'ride') return rideUI.key(e)
-      const k = e.key.toLowerCase()
       if (mode === 'world') {
+        const k = movementKey(e)
+        if (k === ' ' || e.key.startsWith('Arrow')) e.preventDefault()
         outdoor.keys.add(k)
+        if (!e.repeat && k === 'x' && !outdoor.driving) outdoor.sit()
         if (!e.repeat && k === 'm') $('#mapList').click()
         if (!e.repeat && k === 'g' && !outdoor.driving) $('#fleet').click()
         if (!e.repeat && k === 'v') outdoor.view()
         if (!e.repeat && k === 'f') outdoor.drive()
         if (!e.repeat && k === 'e' && !$('#arrived').hidden) $('#arrived').click()
       } else if (mode === 'film' && !e.repeat) {
+        const k = e.key.toLowerCase()
         controls()
         if (k === ' ') {
           e.preventDefault()
@@ -666,7 +671,7 @@ export async function premiere(prefs, onExit, edition) {
   )
   window.addEventListener(
     'keyup',
-    (e) => (mode === 'ride' ? rideUI.key(e) : outdoor.keys.delete(e.key.toLowerCase())),
+    (e) => (mode === 'ride' ? rideUI.key(e) : outdoor.keys.delete(movementKey(e))),
     { signal: events.signal },
   )
   window.addEventListener(

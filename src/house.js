@@ -1,14 +1,13 @@
+import { load, save, award } from './progress'
 import { estate } from './estate'
 import { distance, houseGame, floors } from './house-rules'
-import { bindStick, relative, landscape } from './touch'
-import { prepareSound, score, ambience, enable, footfall, play, stopLine } from './audio'
+import { bindStick, relative, landscape, touchControls } from './touch'
+import { prepareSound, score, ambience, enable, footfall, play, stopLine, heartbeat } from './audio'
 const $ = (id) => document.getElementById(id)
 const saveKey = 'fourth-bell-v1'
 let renderer
 function remember(n) {
-  try {
-    localStorage.setItem(saveKey, String(n))
-  } catch {}
+  save(saveKey, n)
 }
 export function enterHouse(prefs, leave) {
   const host = $('house'),
@@ -31,7 +30,7 @@ export function enterHouse(prefs, leave) {
     note = 0,
     ready = false
   try {
-    index = Math.min(3, Math.max(0, parseInt(localStorage.getItem(saveKey)) || 0))
+    index = Math.min(3, Math.max(0, parseInt(load(saveKey)) || 0))
   } catch {}
   const events = new AbortController(),
     opt = { signal: events.signal }
@@ -42,14 +41,47 @@ export function enterHouse(prefs, leave) {
     stick()
     drag = null
   }
+  let nextKnock = 0,
+    nextPulse = 0,
+    nextBreath = 0
+  const stings = new Set()
+  function fright(...args) {
+    const fx = play(...args)
+    if (fx) {
+      stings.add(fx)
+      fx.onended = () => stings.delete(fx)
+    }
+  }
+  function hush() {
+    for (const source of stings) source.stop()
+    stings.clear()
+  }
+  function haunt(danger) {
+    const dx = game.ghost.x - game.player.x,
+      dz = game.ghost.z - game.player.z
+    const side = (dx * Math.cos(game.yaw) + dz * Math.sin(game.yaw)) / Math.max(0.1, Math.hypot(dx, dz))
+    if (time >= nextKnock && danger < 0.55) {
+      fright('knocks', 0.54, 0.78 + Math.random() * 0.24, Math.random() < 0.5 ? -0.84 : 0.84)
+      nextKnock = time + 12 + Math.random() * 11
+    }
+    if (game.active && danger > 0.08 && time >= nextPulse) {
+      heartbeat(0.35 + danger * 0.65)
+      nextPulse = time + 1.02 - danger * 0.59
+    }
+    if (game.active && danger > 0.29 && time >= nextBreath) {
+      fright('keeper', 0.45 + danger * 0.24, 0.72 + index * 0.067, side)
+      nextBreath = time + 8
+    }
+  }
   function audio() {
     enable(prefs.audio, prefs.volume)
     $('houseSound').textContent = prefs.audio ? 'Sound on' : 'Muted'
     ambience(0.85, null)
     score('house')
-    prepareSound('bell')
+    if (prefs.audio) for (const name of ['bell', 'knocks', 'keeper']) prepareSound(name)
   }
   function overlay(kind, label, title, copy, action) {
+    hush()
     phase = kind
     menu.hidden = false
     hud.hidden = true
@@ -83,6 +115,9 @@ export function enterHouse(prefs, leave) {
     audio()
   }
   function start(i) {
+    hush()
+    nextKnock = 2.2
+    nextPulse = nextBreath = 0
     index = i
     remember(index)
     game = houseGame(index)
@@ -93,7 +128,12 @@ export function enterHouse(prefs, leave) {
     nextStorm = 3.5
     $('levelName').textContent = index + 1 + ' / 4  ·  ' + game.level.name
     resume()
-    hint('Drag to look · Move with the stick or WASD · Flash repels her', 5)
+    hint(
+      touchControls()
+        ? 'Drag to look · Use the stick to move · Flash repels her'
+        : 'WASD to move · Drag or ← → to look · E to use · Space to flash',
+      5,
+    )
     ready = true
   }
   function hint(msg, seconds = 3) {
@@ -120,6 +160,7 @@ export function enterHouse(prefs, leave) {
       play('bell', 1, 0.95 - index * 0.045)
       play('door', 0.89, 0.71)
       const won = index === 3
+      award('bells', index)
       remember(won ? 0 : index + 1)
       overlay(
         won ? 'win' : 'next',
@@ -158,6 +199,7 @@ export function enterHouse(prefs, leave) {
     audio()
   }
   $('hallQuit').onclick = () => {
+    hush()
     phase = 'exit'
     reset()
     events.abort()
@@ -287,6 +329,7 @@ export function enterHouse(prefs, leave) {
       play('thunder', 0.56, 0.86 + Math.random() * 0.25)
     }
     const danger = game.stun ? 0 : Math.max(0, 1 - distance(game.ghost, game.player) / 4)
+    haunt(danger)
     host.style.setProperty('--danger', danger)
     $('hallHint').hidden = (note -= dt) <= 0
     $('ward').textContent = game.cool ? 'Flash · ' + Math.ceil(game.cool) : 'Flash'
@@ -316,6 +359,7 @@ export function enterHouse(prefs, leave) {
         'Watch the red dot. Flash when she gets close, then move while she is frozen.',
         'Try again',
       )
+      fright('keeper', 0.87, 1.27)
     }
   }
   title()

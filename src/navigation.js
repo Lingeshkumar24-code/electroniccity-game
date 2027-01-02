@@ -22,8 +22,11 @@ export function routeField(site, blocked) {
     push(x, z + scale, cell)
     push(x, z - scale, cell)
   }
+  let previous, cached
   return (pos) => {
-    let first = cells.get(Math.round(pos.x / scale) * scale + Math.round(pos.z / scale) * scale * 1000)
+    const key = Math.round(pos.x / scale) * scale + Math.round(pos.z / scale) * scale * 1000
+    if (key === previous) return cached
+    let first = cells.get(key)
     if (!first) {
       let best = Infinity
       for (const cell of queue) {
@@ -42,6 +45,8 @@ export function routeField(site, blocked) {
       points.push(a)
     }
     if (points.length > 1) points.shift()
+    previous = key
+    cached = points
     return points
   }
 }

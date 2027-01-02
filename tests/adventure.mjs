@@ -6,6 +6,10 @@ const browser = await chromium.launch({
 })
 try {
   const p = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+  if (process.env.LOGIC_ONLY)
+    await p.addInitScript(() => {
+      for (const key of ['drawArrays', 'drawElements']) WebGL2RenderingContext.prototype[key] = () => {}
+    })
   p.setDefaultTimeout(100000)
   const errors = []
   p.on('pageerror', (e) => {
@@ -103,6 +107,7 @@ try {
     }
   }
   await wait('#ending')
+  assert.equal(await p.evaluate(() => Number(localStorage['missions-map'])), (1 << 17) - 1)
   await click('#exitFilm')
   await click('#free')
   await wait('#freeRide')

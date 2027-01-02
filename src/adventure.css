@@ -215,3 +215,64 @@
     max-width: 40%;
   }
 }
+
+/* Compact desktop windows and touch laptops keep the keyboard layout. */
+html:not(.touch-input)
+  :is(#stick, #boost, #walkKeys, #rideStick, #hallStick, #cityPedals, #valleyPedals, #rideUI .pedals, #run),
+.touch-input #mapKeyboard {
+  display: none !important;
+}
+html:not(.touch-input) #walkUI {
+  justify-content: flex-end;
+}
+html:not(.touch-input) #walkUI.motor #activities {
+  position: static;
+}
+html:not(.touch-input) #dial {
+  bottom: var(--bottom);
+}
+html:not(.touch-input) #radar {
+  bottom: 52px;
+}
+#mapKeyboard {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: #071421bd;
+  font-size: 14px;
+  border-radius: 9px;
+  padding: 10px;
+  color: #fff;
+}
+#mapKeyboard kbd {
+  color: #ffcf79;
+}
+#mapKeyboard kbd:not(:first-child) {
+  margin-left: 9px;
+}
+#localProgress {
+  border-top: 1px solid #ffffff26;
+  margin-top: 1em;
+}
+#localProgress .row {
+  min-height: 30px;
+  font-size: 15px;
+}
+#localProgress b {
+  color: #ffca69;
+}
+#localProgress p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (max-width: 850px) {
+  #mapKeyboard {
+    display: none;
+  }
+  html:not(.touch-input) #radar {
+    bottom: 0;
+  }
+  html:not(.touch-input) #activities {
+    max-width: 70%;
+  }
+}

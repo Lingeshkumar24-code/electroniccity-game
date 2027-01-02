@@ -690,3 +690,7 @@ Sunset Fairway 1K Radiance HDR panorama and Asphalt 02 1K ARM and displacement m
 CC0 from Poly Haven
 https://polyhaven.com/a/sunset_fairway
 https://polyhaven.com/a/asphalt_02
+
+Additional Fourth Bell effects
+The spectral breath and hallway knocks were generated for this game
+with Sound. The proximity heartbeat uses Web Audio synthesis.

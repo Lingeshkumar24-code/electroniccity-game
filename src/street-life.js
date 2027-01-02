@@ -129,7 +129,7 @@ export function neighbourhood(scene, blocks, random, lettering, software) {
     }
   }
   scene.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(wires), cables))
-  batch(buildings)
+  batch(buildings, true)
   buildings.traverse((a) => {
     if (a.isMesh) a.receiveShadow = a.castShadow = true
   })
@@ -175,7 +175,7 @@ export function neighbourhood(scene, blocks, random, lettering, software) {
       leaf.material.side = T.DoubleSide
     }
   }
-  batch(palms)
+  batch(palms, true)
   const traffic = []
   for (let i = 0; i < 9; i++) {
     const auto = i % 3 === 0,
@@ -232,7 +232,20 @@ export function createRadar() {
     '<path id="route" fill="none" stroke="#fdbe61" stroke-width="1.7" stroke-dasharray="4 2"/><circle id="destination" fill="#ffbd43" stroke="white" stroke-width="1" r="3"/>'
   const mark = group.querySelector('#destination'),
     route = group.querySelector('#route')
+  let lastX, lastZ, lastYaw, previousSite
   return (pos, yaw, site, points = []) => {
+    const distance = site ? Math.ceil(Math.hypot(site[1] - pos.x, site[2] - pos.z)) : 0
+    if (
+      previousSite === site &&
+      Math.abs(lastX - pos.x) < 0.07 &&
+      Math.abs(lastZ - pos.z) < 0.07 &&
+      Math.abs(lastYaw - yaw) < 0.004
+    )
+      return distance
+    lastX = pos.x
+    lastZ = pos.z
+    lastYaw = yaw
+    previousSite = site
     group.setAttribute(
       'transform',
       'rotate(' + (-yaw * 180) / Math.PI + ') translate(' + -pos.x + ' ' + -pos.z + ')',

@@ -142,6 +142,8 @@ try {
     await click('#hallPlay')
     await wait('#houseHUD')
     await p.waitForSelector('[data-phase=caught]')
+    assert.ok(await p.evaluate(() => window.clips.some((d) => Math.abs(d - 2.73) < 0.04)), 'door knocks')
+    assert.ok(await p.evaluate(() => window.clips.some((d) => Math.abs(d - 4.05) < 0.04)), 'keeper sound')
     await snap('caught')
     await click('#hallPlay')
     await wait('#houseHUD')

@@ -293,7 +293,12 @@ export function estate(host, prefs) {
       for (const o of groupBase.children)
         if (o.material.isMeshStandardMaterial) {
           const m = o.material
-          o.material = new T.MeshLambertMaterial({ color: m.color, map: m.map })
+          o.material = new T.MeshLambertMaterial({
+            color: m.color,
+            map: m.map,
+            vertexColors: m.vertexColors,
+            side: m.side,
+          })
           scene.userData.materials.push(o.material)
         }
     }

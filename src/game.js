@@ -428,13 +428,14 @@ export async function createGame(prefs, ui) {
     if (driving && !frozen) play('horn', 0.42)
   }
   window.addEventListener('keydown', (e) => {
-    if (frozen || e.repeat || ui.blocked()) return
+    if (frozen || e.repeat || ui.blocked() || e.altKey || e.ctrlKey || e.metaKey) return
     if (['Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'KeyE'].includes(e.code))
       e.preventDefault()
     keys.add(e.code)
     if (e.code === 'KeyE') interact()
     if (e.code === 'KeyT' && nearbyCar) take(nearbyCar.obj)
     if (e.code === 'KeyG') take(bike)
+    if (e.code === 'KeyJ' && !$('#metro').hidden) $('#metro').click()
     if (e.code === 'KeyF') take(auto)
     if (e.code === 'KeyB') door()
     if (e.code === 'KeyV') ui.selfie()

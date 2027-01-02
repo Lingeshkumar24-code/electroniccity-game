@@ -1,3 +1,4 @@
+import { load, save, currentPlayer, selectPlayer, progress, persistent, award } from './progress'
 import './style.css'
 import './ride.css'
 import './adventure.css'
@@ -65,18 +66,6 @@ const $ = (s) => document.querySelector(s),
   }
 const refresh = () => createIcons({ icons }),
   icon = (n) => '<i data-lucide="' + n + '"></i>'
-const load = (key, def) => {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? def
-  } catch {
-    return def
-  }
-}
-function save(key, obj) {
-  try {
-    localStorage.setItem(key, JSON.stringify(obj))
-  } catch {}
-}
 let prefs = load('drive-settings', { audio: true, weather: 0, quality: 1, look: 50 })
 prefs.volume ??= 80
 let slot = load('drive-story', { index: 0, trust: 0 }),
@@ -184,11 +173,14 @@ function help() {
   const controls = [
     ['Walk or drive', 'W A S D / arrows'],
     ['Sprint on foot', 'Shift'],
-    ['Brake in car', 'Space'],
+    ['Brake while driving', 'Space'],
     ['Drive nearby auto', 'F'],
     ['Ride nearby motorcycle', 'G'],
     ['Take nearby traffic vehicle', 'T'],
-    ['Drive at the station', 'Metro button'],
+    ['Drive at the station', 'J'],
+    ['Meendum · Vehicles / bike', 'G / F'],
+    ['Meendum · Enter scene / sit', 'E / X'],
+    ['The Fourth Bell · Use / flash', 'E / Space'],
     ['Character view', 'V'],
     ['Enter office or university', 'B'],
     ['Horn', 'H'],
@@ -223,7 +215,15 @@ function settings() {
   show(
     'settings',
     'Settings',
-    '<div class="row">Sound<button id="mute">' +
+    (!mode
+      ? '<div class="row">Local player' +
+        select(
+          Array.from({ length: 10 }, (_, i) => 'Player ' + (i + 1)),
+          'player',
+        ) +
+        '</div>'
+      : '') +
+      '<div class="row">Sound<button id="mute">' +
       (prefs.audio ? 'On' : 'Off') +
       '</button></div><label class="row">Volume<input id="volume" type="range" min="0" max="100" value="' +
       prefs.volume +
@@ -233,8 +233,32 @@ function settings() {
       select(['Performance', 'Balanced', 'High'], 'quality') +
       '</div><label class="row">Look sensitivity<input type="range" min="10" max="100" value="' +
       prefs.look +
-      '"></label>',
+      '"></label><section id="localProgress"></section>',
   )
+  function showProgress() {
+    $('#localProgress').innerHTML =
+      '<h3>Player ' +
+      currentPlayer() +
+      ' · Progress</h3>' +
+      progress()
+        .map(([label, n, total]) => '<div class="row">' + label + '<b>' + n + ' / ' + total + '</b></div>')
+        .join('') +
+      '<p>' +
+      (persistent()
+        ? 'Saved in this browser on this device. Switch players on the main menu to keep separate saves.'
+        : 'Browser storage unavailable. Progress will last only until this tab reloads.') +
+      '</p>'
+  }
+  if (!mode) {
+    $('#player').value = currentPlayer() - 1
+    $('#player').onchange = (e) => {
+      selectPlayer(Number(e.target.value) + 1)
+      slot = load('drive-story', { index: 0, trust: 0 })
+      sync()
+      showProgress()
+    }
+  }
+  showProgress()
   $('#mute').onclick = (e) => {
     if (!prefs.volume) $('#volume').value = prefs.volume = 80
     enable((prefs.audio = !prefs.audio), prefs.volume)
@@ -415,10 +439,7 @@ function selectLanguage(riding) {
   language.showModal()
 }
 function saveChoice() {
-  let save
-  try {
-    save = JSON.parse(localStorage.getItem(playMap ? 'again-map-v1' : 'again-v1'))
-  } catch {}
+  const save = load(playMap ? 'again-map-v1' : 'again-v1')
   const choice = $('#saveChoice')
   choice.hidden = direct || !save || save.finished
   if (!choice.hidden) {
@@ -558,12 +579,18 @@ function talk(i) {
   function done() {
     if (story) {
       slot.trust += delta
+      award('city', slot.index)
       slot.index++
       slot.end = ending
       target = -1
       save('drive-story', slot)
       if (slot.index === 6) notify('Story complete · ' + ending)
-      else notify('Chapter saved · Open the map to fast travel')
+      else
+        notify(
+          persistent()
+            ? 'Chapter saved · Open the map to fast travel'
+            : 'Progress is temporary · Browser storage disabled',
+        )
     } else if (target === i) target = -1
     objective()
     close()

@@ -224,7 +224,7 @@ export function createValley(people, renderer, lettering, software) {
   batch(train)
   const streets = neighbourhood(scene, blocks, random, lettering, software)
   const radar = createRadar()
-  batch(ground)
+  batch(ground, true)
   ground.traverse((o) => {
     if (o.isMesh) {
       o.receiveShadow = true
@@ -250,6 +250,7 @@ export function createValley(people, renderer, lettering, software) {
   for (const obj of Object.values(fleet)) obj.visible = false
   let auto = fleet.bike,
     field,
+    lastGoal,
     points = []
   const beacon = group(scene)
   const gold = new T.MeshBasicMaterial({
@@ -425,7 +426,11 @@ export function createValley(people, renderer, lettering, software) {
     }
     hero.position.set(sites[i][1], 0, sites[i][2] + (trip.destination === 0 && i === 2 ? 0 : 2))
     const goal = sites[trip.destination]
-    field = goal ? routeField(goal, obstructed) : null
+    // Street obstacles are fixed. Only retain the current destination field.
+    if (goal !== lastGoal) {
+      lastGoal = goal
+      field = goal ? routeField(goal, obstructed) : null
+    }
     points = field ? field(hero.position) : []
     if (points.length) yaw = Math.atan2(points[0].x - hero.position.x, hero.position.z - points[0].z)
     beacon.visible = !!goal
@@ -454,6 +459,7 @@ export function createValley(people, renderer, lettering, software) {
       renderer.render(scene, camera)
       return
     }
+    const brake = pedal.brake || keys.has(' ')
     const pos = hero.position
     state.hour += dt / 22
     if (state.hour >= 24) {
@@ -466,7 +472,7 @@ export function createValley(people, renderer, lettering, software) {
     const run = keys.has('shift'),
       turn = T.MathUtils.clamp(Number(keys.has('d')) - Number(keys.has('a')) + axis.x, -1, 1)
     const walk =
-      driving && pedal.brake
+      driving && brake
         ? 0
         : T.MathUtils.clamp(
             Number(keys.has('w') || (driving && !!pedal.gas)) - Number(keys.has('s')) + axis.y,
@@ -479,7 +485,7 @@ export function createValley(people, renderer, lettering, software) {
     const targetSpeed = driving
       ? walk * (walk < 0 ? 4 : motor ? 15 : rick ? 11 : 19)
       : walk * (run ? 5.1 : 1.84)
-    speed = T.MathUtils.damp(speed, targetSpeed, driving ? (pedal.brake ? 8 : walk ? 1.48 : 3.1) : 11, dt)
+    speed = T.MathUtils.damp(speed, targetSpeed, driving ? (brake ? 8 : walk ? 1.48 : 3.1) : 11, dt)
     if (Math.abs(speed) < 0.025) speed = 0
     yaw += turn * dt * (driving ? Math.sign(speed) * Math.min(1.37, Math.abs(speed) * 0.4) : 2.08)
     const step = speed * dt,
@@ -636,7 +642,7 @@ export function createValley(people, renderer, lettering, software) {
           )
         }
       }
-      if (actor.userData.strands) {
+      if (actor.visible && actor.userData.strands) {
         actor.userData.strands.rotation.x = 0.03 * Math.sin(t * 2.2) + amount * 0.064 * Math.sin(stride)
         if (actor.userData.braid) {
           actor.userData.braid.rotation.z = 0.044 * Math.sin(t * 2.13) + 0.08 * amount * Math.sin(stride)
@@ -660,7 +666,8 @@ export function createValley(people, renderer, lettering, software) {
       const off = Math.atan2(Math.sin(bearing), Math.cos(bearing))
       waypoint.style.left = 50 + T.MathUtils.clamp((off / (aspect * 0.68)) * 44, -39, 39) + '%'
       waypoint.firstElementChild.style.transform = 'rotate(' + off + 'rad)'
-      waypoint.lastElementChild.textContent = meters + ' m'
+      if (waypoint.lastElementChild.textContent !== meters + ' m')
+        waypoint.lastElementChild.textContent = meters + ' m'
     }
     const key = [place, wet, driving, meters, Math.floor(hour * 12), near, first, sit, best < 6].join()
     if (key !== stamp) {

@@ -1,6 +1,7 @@
+import { award } from './progress'
 import { routes } from './motion'
 import dialogue from './ride-lines.json'
-import { bindStick, pedals, landscape } from './touch'
+import { bindStick, pedals, landscape, touchControls, movementKey } from './touch'
 import { say, stopLine, prepareSound, pauseLine, rideAmbience, enable, score } from './audio'
 const $ = (s) => document.querySelector(s)
 const marks = [0.006, 0.103, 0.243, 0.34, 0.493, 0.6, 0.747, 0.863]
@@ -76,7 +77,9 @@ export function createRideUI(set, prefs, language, subtitles) {
     $('#rideTitle').textContent = route.end
     $('#rideHelp').textContent = q.arrived
       ? 'Continue into the next scene or take the ride again.'
-      : 'Steer with the stick. Hold ↑ to accelerate. Cruise follows the road until you take over.'
+      : touchControls()
+        ? 'Steer with the stick. Hold ↑ to accelerate. Cruise follows the road until you take over.'
+        : 'Use WASD or arrows. Space brakes, C toggles cruise and P pauses.'
     $('#ridePlay').textContent = q.arrived ? 'Ride again' : 'Resume'
     $('#rideStory').textContent = q.arrived ? 'Continue story' : 'Skip to destination'
   }
@@ -96,7 +99,9 @@ export function createRideUI(set, prefs, language, subtitles) {
   }
   function frame(dt) {
     if (paused) return 0
+    const before = q.arrived
     q.update(dt)
+    if (!before && q.arrived) award('rides', q.index)
     const route = routes[q.index],
       pct = q.travel / q.length,
       remaining = q.length - q.travel
@@ -112,7 +117,9 @@ export function createRideUI(set, prefs, language, subtitles) {
     const hint = $('#roadHint')
     hint.textContent =
       q.speed < 0.42 && !q.arrived
-        ? 'Hold ↑ to ride  ·  Steer with the left stick'
+        ? touchControls()
+          ? 'Hold ↑ to ride  ·  Steer with the left stick'
+          : 'WASD / arrows · Space to brake · C to cruise'
         : q.warn && !q.cruise && talk.hidden
           ? 'Pass when clear'
           : ''
@@ -162,7 +169,8 @@ export function createRideUI(set, prefs, language, subtitles) {
     landscape('ride', false)
   }
   function key(e) {
-    const k = e.key.toLowerCase()
+    const k = movementKey(e)
+    if (e.key.startsWith('Arrow')) e.preventDefault()
     if (e.type === 'keyup') {
       q.keys.delete(k)
       return

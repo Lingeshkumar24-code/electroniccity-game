@@ -262,24 +262,23 @@ export async function createSet(host, prefs) {
     .then(([road, sky]) => outdoor.surfaces(road, sky))
     .catch(() => {})
 
-  const sky = Array.from(
-    { length: 36 },
-    (_, i) =>
-      art(768, 340, (c) => {
-        c.filter = i >= 18 ? 'blur(2.5px)' : 'blur(.45px)'
-        c.drawImage(
-          i % 18 >= 12 ? city.image : i % 18 >= 6 ? years.image : background.image,
-          (i % 2) * 768 + 3,
-          Math.floor((i % 6) / 2) * 341 + 4,
-          762,
-          333,
-          -6,
-          -6,
-          780,
-          352,
-        )
-      }).map,
-  )
+  const frames = []
+  function backdrop(i) {
+    return (frames[i] ??= art(768, 340, (c) => {
+      c.filter = i >= 18 ? 'blur(2.5px)' : 'blur(.45px)'
+      c.drawImage(
+        i % 18 >= 12 ? city.image : i % 18 >= 6 ? years.image : background.image,
+        (i % 2) * 768 + 3,
+        Math.floor((i % 6) / 2) * 341 + 4,
+        762,
+        333,
+        -6,
+        -6,
+        780,
+        352,
+      )
+    }).map)
+  }
   const umbrella = group(scene, 0.585, 1.84, 0.113)
   mesh(
     umbrella,
@@ -455,7 +454,7 @@ export async function createSet(host, prefs) {
       info.ride ||
       [4, 21, 27, 36, 38, 43, 54, 62, 65, 66].includes(clip)
     info.shoulder = c !== 15 && !info.wide && [13, 19, 24, 34, 46, 55, 60, 74, 75, 77].includes(clip)
-    scene.background = sky[backgroundIndex + (info.wide ? 0 : 18)]
+    scene.background = backdrop(backgroundIndex + (info.wide ? 0 : 18))
     cafe.visible = (c === 0 || c === 12 || c === 16) && !info.ride
     platform.visible = c === 15
     umbrella.visible = c === 15
@@ -470,7 +469,7 @@ export async function createSet(host, prefs) {
     lightTrail.visible = bike.visible = info.ride
     bike.position.set(0, 0.01, 0)
     for (const [id, actor] of Object.entries(people)) {
-      scene.add(actor)
+      if (actor.parent !== scene) scene.add(actor)
       if (actor.userData.phone) actor.userData.phone.visible = c === 8
       actor.visible = info.pair.includes(id) && (id === speaker || info.wide || info.shoulder || c === 15)
       actor.position.set(0, 0, 0)
@@ -501,7 +500,7 @@ export async function createSet(host, prefs) {
     action = { onHit, health: 3, remaining: 3, cool: 0, clock: 0 }
     for (const actor of Object.values(people)) actor.visible = false
     for (const b of bots) b.visible = true
-    scene.background = sky[11]
+    scene.background = backdrop(11)
   }
   function fire(x, y) {
     if (!action || !action.remaining || !action.health || action.cool > 0) return
@@ -531,19 +530,37 @@ export async function createSet(host, prefs) {
     action.onHit(action.remaining, action.health, !!hit)
   }
   let journey, driveFrame
+  // Adapt only the internal pixel count during sustained load. Keep the
+  // current geometry, shading, animations, UI resolution and explicit 4K.
+  let scale = 1,
+    slow = 0,
+    fast = 0
+  function adapt(elapsed) {
+    if (ultra || paused || document.hidden || elapsed <= 0) return
+    slow = elapsed > 1 / 30 ? slow + 1 : Math.max(0, slow - 1)
+    fast = elapsed < 1 / 50 ? fast + 1 : 0
+    if (slow < 18 && fast < 140) return
+    const next = T.MathUtils.clamp(scale + (slow >= 18 ? -0.1 : 0.05), 0.75, 1)
+    slow = fast = 0
+    if (Math.abs(next - scale) > 0.01) {
+      scale = next
+      width = 0
+    }
+  }
   function frame(now) {
     const [vw, vh] = viewport()
     if (paused && width === vw && height === vh) {
       last = now
       return
     }
+    if (width === vw && height === vh) adapt((now - last) / 1000)
     if (width !== vw || height !== vh) {
       width = vw
       height = vh
       renderer.setPixelRatio(
         ultra
           ? Math.min(3840 / Math.max(width, height), 2160 / Math.min(width, height))
-          : Math.min(devicePixelRatio, 1.85, (software ? 800 : 2048) / Math.max(width, height)),
+          : scale * Math.min(devicePixelRatio, 1.85, (software ? 800 : 2048) / Math.max(width, height)),
       )
       renderer.setSize(width, height)
       camera.aspect = width / height
@@ -898,6 +915,8 @@ export async function createSet(host, prefs) {
     fire,
     quality(flag) {
       renderer.filmQuality = software && prefs.quality === 1 ? 0 : prefs.quality
+      scale = 1
+      slow = fast = 0
       ultra = flag
       width = 0
     },

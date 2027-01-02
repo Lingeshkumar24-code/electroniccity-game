@@ -77,6 +77,27 @@ export function play(name, volume = 1, pitch = 1, side = 0) {
   pan.pan.value = clamp(side, -1, 1)
   source.playbackRate.value = pitch
   source.start()
+  return source
+}
+// A double pulse is scheduled on the audio clock, independent of game FPS.
+export function heartbeat(danger) {
+  if (!ctx || !on) return
+  for (const [offset, hz, gain] of [
+    [0, 94, 0.17],
+    [0.15, 77, 0.105],
+  ]) {
+    const beat = ctx.createOscillator(),
+      amp = ctx.createGain(),
+      now = ctx.currentTime + offset
+    beat.frequency.setValueAtTime(hz, now)
+    beat.frequency.exponentialRampToValueAtTime(hz * 0.54, now + 0.115)
+    amp.gain.setValueAtTime(0.0001, now)
+    amp.gain.exponentialRampToValueAtTime(gain * danger, now + 0.012)
+    amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.16)
+    beat.connect(amp).connect(master)
+    beat.start(now)
+    beat.stop(now + 0.17)
+  }
 }
 export function footfall(run) {
   step = (step + 1) % 6

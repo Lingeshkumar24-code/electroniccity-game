@@ -10,7 +10,8 @@ export function group(parent, x = 0, y = 0, z = 0) {
   parent.add(g)
   return g
 }
-const materials = new Map()
+const materials = new Map(),
+  solidPaint = new WeakSet()
 export function paint(color, lit = true) {
   if (color.isMaterial) return color
   const key = color + lit
@@ -19,6 +20,7 @@ export function paint(color, lit = true) {
       key,
       lit ? new T.MeshStandardMaterial({ color, roughness: 0.78 }) : new T.MeshBasicMaterial({ color }),
     )
+  if (lit) solidPaint.add(materials.get(key))
   return materials.get(key)
 }
 export function mesh(g, geo, m, x = 0, y = 0, z = 0) {
@@ -42,19 +44,46 @@ function oval(g, m, x, y, z, w, h, d) {
 export function cyl(g, m, x, y, z, r, h, n = 12, top = r) {
   return mesh(g, new T.CylinderGeometry(top, r, h, n), m, x, y, z)
 }
+const streetPaint = new T.MeshStandardMaterial({ roughness: 0.78, vertexColors: true })
+const doublePaint = streetPaint.clone()
+doublePaint.side = T.DoubleSide
 // Batch rigid parts by material, leaving joint pivots and vehicle transforms independent.
-export function batch(g) {
+export function batch(g, spatial = false) {
   const sets = new Map()
   for (const a of [...g.children]) {
     if (!a.isMesh || a.isSkinnedMesh || a.material.transparent) continue
     a.updateMatrix()
-    const geom = a.geometry.index ? a.geometry.toNonIndexed() : a.geometry.clone()
+    const geom = a.geometry.clone()
     geom.applyMatrix4(a.matrix)
-    if (!sets.has(a.material)) sets.set(a.material, [])
-    sets.get(a.material).push(geom)
+    let material = a.material,
+      region = ''
+    // Break the street mesh into independently culled blocks. Preserve UVs,
+    // normals and individual paint colours while sharing one shader per block.
+    if (solidPaint.has(material) && !geom.attributes.color) {
+      const color = new Float32Array(geom.attributes.position.count * 3)
+      for (let i = 0; i < color.length; i += 3) material.color.toArray(color, i)
+      geom.setAttribute('color', new T.BufferAttribute(color, 3))
+      material = material.side === T.DoubleSide ? doublePaint : streetPaint
+      if (spatial) {
+        geom.computeBoundingSphere()
+        const { center, radius } = geom.boundingSphere
+        region = radius > 24 ? 'large' : Math.round(center.x / 48) + ',' + Math.round(center.z / 48)
+      }
+    }
+    // Indexed surfaces share vertices. Only combine compatible layouts.
+    const key = material.id + '/' + region + '/' + Object.keys(geom.attributes).sort().join(',')
+    if (!sets.has(key)) sets.set(key, { material, parts: [] })
+    sets.get(key).parts.push(geom)
     g.remove(a)
   }
-  for (const [m, geoms] of sets) mesh(g, mergeGeometries(geoms), m)
+  for (const { material, parts } of sets.values()) {
+    if (parts.some((p) => p.index))
+      for (const part of parts) {
+        if (!part.index) part.setIndex(Array.from({ length: part.attributes.position.count }, (_, i) => i))
+      }
+    const joined = parts.length === 1 ? parts[0] : mergeGeometries(parts)
+    mesh(g, joined, material)
+  }
   return g
 }
 function loft(g, mat, rings, count = 24, face = -1) {
