@@ -1,3 +1,4 @@
+import { relief } from './optics'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -80,11 +81,12 @@ function wetRoad(scene, asphalt) {
   ground.anisotropy = 8
   const floor = mesh(
     scene,
-    new T.PlaneGeometry(600, 600),
+    new T.PlaneGeometry(600, 600, 256, 256),
     new T.MeshStandardMaterial({ map: ground, color: 0x777984, roughness: 0.69 }),
   )
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
+  relief(floor.material)
   const ref = new Reflector(new T.PlaneGeometry(600, 600), {
     textureWidth: 480,
     textureHeight: 288,
@@ -319,7 +321,8 @@ export function buildCity(scene, assets) {
     for (let z = -260; z < 265; z += 17) cyl(rail, steel, s * 3.65, 12.45, z, 0.042, 4.37, 6)
   }
   box(rail, concrete, 0, 9.756, 23, 18, 1.3, 39)
-  box(rail, steel, 0, 15.34, 23, 19, 0.5, 41)
+  const canopy = group(scene)
+  box(canopy, steel, 0, 15.34, 23, 19, 0.5, 41)
   for (const s of [-1, 1]) {
     box(rail, walls[0], s * 8.16, 12.886, 23, 0.25, 4.6, 38)
     for (let z = 4; z < 45; z += 4) box(rail, white, s * 8.41, 12.886, z, 0.184, 4.86, 0.28)
@@ -330,11 +333,14 @@ export function buildCity(scene, assets) {
   obstacle(15, 25, 3.8, 13)
   box(rail, steel, 11.84, 10.22, 17.74, 10.57, 0.52, 3.1)
   for (const x of [13.1, 16.9]) box(rail, 0xb8c0be, x, 6.01, 25, 0.12, 0.82, 16.7).rotation.x = 0.663
-  label(rail, 0, 12.23, 42.68, 13, 2.12, places[0].sign, '#f7c83d', '#171717')
+  label(canopy, 0, 12.23, 42.68, 13, 2.12, places[0].sign, '#f7c83d', '#171717')
   label(rail, 15, 3.76, 32, 6, 0.974, 'M   •   ELECTRONIC CITY', '#34235b')
   for (const x of [12.1, 17.9]) cyl(rail, steel, x, 1.92, 32, 0.08, 3.8)
   batch(rail)
+  for (const lane of [-1.68, 1.68])
+    for (const delta of [-0.69, 0.69]) box(scene, steel, lane + delta, 10.367, 0, 0.09, 0.09, 544)
   const train = group(scene)
+  train.userData.kind = 'metro'
   for (let i = -1; i <= 1; i++) {
     const z = i * 16
     box(train, 0xc1c3c4, 0, 1.78, z, 3.08, 3.45, 15.94, 0.22)
@@ -459,5 +465,5 @@ export function buildCity(scene, assets) {
       }
     })
   }
-  return { road, barriers, blocks, train, trees }
+  return { road, barriers, blocks, train, canopy, trees }
 }

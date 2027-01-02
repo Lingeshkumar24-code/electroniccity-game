@@ -1,3 +1,4 @@
+import { expose } from './optics'
 import { createRide } from './ride'
 import { viewport } from './touch'
 import { reach } from './anatomy'
@@ -176,7 +177,7 @@ function dress(actor, id) {
   }
 }
 
-export async function createSet(host) {
+export async function createSet(host, prefs) {
   const cast = await new T.TextureLoader().loadAsync(window.gameFiles?.['cast.webp'] || './cast.webp')
   cast.colorSpace = T.SRGBColorSpace
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -184,6 +185,7 @@ export async function createSet(host) {
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+  renderer.filmQuality = software && prefs.quality === 1 ? 0 : prefs.quality
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(34, 1, 0.023, 32)
   scene.background = new T.Color(0x111d2d)
@@ -865,7 +867,14 @@ export async function createSet(host) {
         0.039,
       )
     }
-    renderer.render(scene, camera)
+    expose(
+      renderer,
+      scene,
+      camera,
+      info.touch ? camera.position.z - 0.18 : camera.position.z - 0.05,
+      0,
+      info.chapter === 10 ? 0xe9f5ff : 0xfffaf4,
+    )
   }
   return {
     get journey() {
@@ -888,6 +897,7 @@ export async function createSet(host) {
     combat,
     fire,
     quality(flag) {
+      renderer.filmQuality = software && prefs.quality === 1 ? 0 : prefs.quality
       ultra = flag
       width = 0
     },

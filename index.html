@@ -46,6 +46,9 @@
             <i data-lucide="bike"></i><span>Ride with Kayal</span><i data-lucide="chevron-right"></i>
           </button>
           <button id="free"><i data-lucide="compass"></i>Free Roam<i data-lucide="chevron-right"></i></button>
+          <button id="haunt">
+            <i data-lucide="ghost"></i><span>The Fourth Bell</span><i data-lucide="chevron-right"></i>
+          </button>
         </div>
       </section>
       <footer>
@@ -56,6 +59,30 @@
         <div class="weather"><i data-lucide="cloud-rain"></i>24°C <em></em>18:32 IST</div>
       </footer>
     </main>
+    <section id="house" hidden aria-label="The Fourth Bell">
+      <div id="houseMenu">
+        <div class="estateTitle">
+          <small id="hallTag"></small>
+          <h2 id="hallName"></h2>
+          <p id="hallDescription"></p>
+          <button id="hallPlay"></button>
+          <button id="restartHouse" hidden>New game</button>
+          <div class="hallLinks">
+            <button id="hallQuit">Main menu</button><button id="houseSound"></button>
+          </div>
+        </div>
+      </div>
+      <div id="houseHUD" hidden>
+        <div id="hallStatus">
+          <button id="hallPause" aria-label="Pause"><i data-lucide="pause"></i></button>
+          <div><small id="levelName"></small><strong id="houseGoal"></strong></div>
+        </div>
+        <canvas id="plan" width="196" height="196" aria-label="House map"></canvas>
+        <div id="hallHint"></div>
+        <div id="hallStick" class="thumbstick"><b></b></div>
+        <button id="hallUse" hidden></button><button id="ward">Flash</button>
+      </div>
+    </section>
     <div id="loading" hidden>
       <b class="stripes"></b>
       <h2>Entering Electronic City</h2>
@@ -64,6 +91,7 @@
     <section id="hud" hidden>
       <div class="goal"><small></small><b></b><span></span></div>
       <div class="toolbar">
+        <button id="freeRide" hidden><i data-lucide="bike"></i>Ride with Kayal</button>
         <button id="sky" title="Change weather"></button
         ><button class="round" id="pause" title="Pause"><i data-lucide="pause"></i></button>
       </div>
@@ -75,7 +103,11 @@
       <button id="selfie" class="round" aria-label="Character view" title="Character view · V">
         <i data-lucide="user-round"></i>
       </button>
-      <div id="extras"><button id="door" hidden></button><button id="auto" hidden>F · Ride bike</button></div>
+      <div id="extras">
+        <button id="streetCar" hidden></button><button id="metro" hidden>Metro</button
+        ><button id="cityBike" hidden>Bike</button><button id="door" hidden></button
+        ><button id="auto" hidden>F · Auto</button>
+      </div>
       <button id="action" class="gold"></button>
       <div id="toast" hidden></div>
       <div id="speed"></div>
@@ -101,6 +133,10 @@
       <button id="langBack" aria-label="Back">×</button>
       <small>Meendum Mudhal Murai</small>
       <h2>Choose your language</h2>
+      <div id="storySelect">
+        <button data-play="map" aria-pressed="true">Play story</button
+        ><button data-play="film" aria-pressed="false">Watch film</button>
+      </div>
       <div id="routeSelect" hidden>
         <button data-route="0" aria-pressed="true">Lake ride <small>1.85 km</small></button>
         <button data-route="1" aria-pressed="false">Last ride <small>2.40 km</small></button>
@@ -155,8 +191,10 @@
         <p></p>
         <button id="again">Play again</button><button id="wander">Explore Bengaluru</button>
       </div>
+      <div id="railStatus" hidden></div>
+      <div id="waypoint" hidden><span>◆</span><b></b></div>
       <div id="walkUI" hidden>
-        <div id="radar" aria-label="Nearby roads and destination">
+        <div id="radar" role="button" tabindex="0" aria-label="Open route map">
           <svg viewBox="-50 -50 100 100" aria-hidden="true">
             <g id="streets"></g>
             <path d="M0 -6L4 5L0 3L-4 5Z" fill="white" />
@@ -175,8 +213,9 @@
         </div>
         <div id="activities">
           <span id="task"></span><button id="arrived" hidden></button><button id="drive">Ride bike</button
-          ><button id="nearby" hidden>Look</button><button id="run">Run</button><button id="sit">Sit</button
-          ><button id="view">Camera</button><button id="resume">Story</button>
+          ><button id="fleet">Vehicles</button><button id="nearby" hidden>Look</button
+          ><button id="run">Run</button><button id="sit">Sit</button><button id="view">Camera</button
+          ><button id="backToFilm">Story</button>
         </div>
       </div>
       <section id="rideUI" hidden aria-label="Motorcycle ride">

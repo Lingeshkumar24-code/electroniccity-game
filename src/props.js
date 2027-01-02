@@ -5,7 +5,14 @@ export function roadBike(scene) {
   const root = group(scene),
     black = 0x18191f,
     steel = new T.MeshStandardMaterial({ color: 0x8c969a, metalness: 0.67, roughness: 0.37 }),
-    red = new T.MeshStandardMaterial({ color: 0x8d231c, metalness: 0.21, roughness: 0.21 })
+    red = new T.MeshPhysicalMaterial({
+      color: 0x8d231c,
+      clearcoat: 1,
+      clearcoatRoughness: 0.13,
+      metalness: 0.21,
+      roughness: 0.21,
+    })
+  root.userData.kind = 'bike'
   const wheels = []
   function rod(a, b, size, mat) {
     const start = new T.Vector3(...a),

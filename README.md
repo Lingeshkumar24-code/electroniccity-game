@@ -12,7 +12,7 @@ Use Node.js 22.12 or newer with npm. Run `npm ci`, then `npm run dev`. Open the 
 
 ## Play
 
-Use WASD or the arrows to move. Drag to look around, hold Shift to run, and press E to talk or get into the silver car. Press F near the green and yellow auto to drive it. Both vehicles use Space to brake, H to honk and E to exit. Press V for a close-up of the protagonist. M opens the city map with six fast-travel stops. R cycles weather. Escape pauses or closes a panel. Use 1 and 2 or click to choose dialogue. On phones, use the on-screen stick, action and sprint buttons, and tap the mini-map for travel.
+Use WASD or the arrows to move. Drag to look around, hold Shift to run, and press E to talk or get into the silver car. Press F near the green and yellow auto to drive it. Use G near your motorcycle, T to take a nearby traffic vehicle, or the Metro button at Electronic City station to operate the train. Road vehicles use Space to brake, H to honk and E to exit. Press V for a close-up of the protagonist. M opens the city map with six fast-travel stops. R cycles weather. Escape pauses or closes a panel. Use 1 and 2 or click to choose dialogue. On phones, use the on-screen stick, action and sprint buttons, and tap the mini-map for travel.
 
 The blue point marks your car and the green point marks your auto. Press B at Infosys or Alliance University to enter on foot. You can also jump directly inside from the map. Use E at the gold seat to start a shift or class and B to leave the room. Each activity has three questions. Your best score is saved locally.
 
@@ -34,11 +34,13 @@ Run `npm test` with Chromium installed. Set `CHROMIUM_PATH` if the executable is
 
 ## Meendum Mudhal Murai · மீண்டும் முதல் முறை
 
-[Open the film](https://electroniccity-game.vercel.app/#again) and choose a language. The old #tamil link also opens this title. The regular [Monsoon Drive](https://electroniccity-game.vercel.app/) start screen still offers the Kannada driving story and Free Roam.
+[Open the film](https://electroniccity-game.vercel.app/#again) and select **Watch film** before choosing a language. The old #tamil link also opens this title. The regular [Monsoon Drive](https://electroniccity-game.vercel.app/) start screen still offers the Kannada driving story and Free Roam.
 
 Leo and his friends change the past, then discover what it costs Kayal. The story has 17 scenes, 82 lines, four dubbed tracks and three original instrumental cues. Choose English, Kannada, Tamil, Hindi or Original mix. The mix gives Leo and Arjun Kannada lines and Kayal and Bijili Tamil lines. The optional second caption line is in English. The controls use English.
 
-- Leave Interactive mode off to watch continuously. Use Space to pause or resume and the arrow keys to step between lines. Move the mouse or tap the scene to bring back the controls.
+- [Play story](https://electroniccity-game.vercel.app/#journey) follows a gold route on the map. Tap the radar or press M for the map and optional fast travel. Use Vehicles or G to choose a motorcycle, sedan, auto, nearby traffic vehicle or railway shuttle. The train runs on a fixed track. Pull back to reverse.
+- Tap Enter scene or press E within six metres of the marker. Follow the story through both playable bike rides and the 2050 encounter. The map campaign and film have separate local saves.
+- In Watch film, leave Interactive mode off to watch continuously. Use Space to pause or resume and the arrow keys to step between lines. Move the mouse or tap the scene to bring back the controls.
 - Enable Interactive mode for optional stops along the way. Use the gold action, or Play to continue. World also offers exploration, motorcycle rides and the 2050 drone encounter. Tap drones before the shield runs out.
 - In the world, use WASD, Shift to run, F to ride or dismount, V to switch camera and drag to turn. Touch controls are also available. Story returns to the current line. A browser-local checkpoint lets you resume an unfinished film.
 - Adaptive rendering is the default. The 4K option fits the render buffer within 3840 × 2160 or the portrait equivalent, preserving aspect ratio. Texture and backdrop resolutions are lower. This setting can slow down phones and integrated graphics.
@@ -50,9 +52,23 @@ See THIRD-PARTY.txt for asset credits and voice model dataset terms, including n
 
 ## Ride with Kayal
 
-[Choose a ride and voice track](https://electroniccity-game.vercel.app/#ride). The same rides are available from the film's World menu or the gold action in scenes 7 and 13. Continuous playback remains uninterrupted.
+[Choose a ride and voice track](https://electroniccity-game.vercel.app/#ride). In Free Roam, get off your vehicle and select Ride with Kayal. Pause the ride and select Free Roam to return to the city. Both rides are also available from the film's World menu or the gold action in scenes 7 and 13. Continuous playback remains uninterrupted.
 
 - Choose the lake (1.85 km) or the temple (2.40 km). The roads are fictional, with assisted bends, lane steering and traffic. The conversations follow distance. Each route has eight extra lines in all four languages. Kayal's voice uses a soft breath effect.
 - On touchscreens, turn the phone sideways. Drag the left stick to steer and hold the double arrow to accelerate. The smaller pedal brakes. The driving view rotates inside the page if orientation lock is unavailable. The original city and film exploration modes also have a joystick and pedals.
 - Use WASD or the arrow keys on desktop, Space to brake, P or Escape to pause and C for Cruise. Cruise follows the road and steers around slower traffic. Any manual input takes over. The pause menu also lets you skip to the next scene.
 - Run node tests/motion.mjs to simulate both routes. After npm run offline, run CITY=1 node tests/ride.mjs to include touch controls in the original city.
+
+## The Fourth Bell
+
+[Enter the house](https://electroniccity-game.vercel.app/#escape). Recover the foyer key, collect both library pages, restore the cellar breakers and light the west wing candles in order. Ring each bell to save the next level. A capture restarts the current level on retry.
+
+Move with WASD or the stick. Turn by dragging or with the left and right arrows. Follow the gold marks, interact with E or the on-screen button and use Space or Flash to stun the keeper. The keeper is an animated billboard in a first-person 3D environment. The game includes lightning flashes and sudden sounds.
+
+After building the offline file, run `node tests/adventure.mjs` for map, vehicle and Free Roam checks. Run `npm run test:escape` for a real-time browser chase and accelerated keyboard runs through all four levels. The accelerated run skips rendering. Browser tests use Chromium and support CHROMIUM_PATH.
+
+## Graphics
+
+Choose **Settings → Graphics** from the main menu. Performance bypasses the depth composite. Balanced adds screen-space ambient occlusion, depth-based dialogue focus, colour grading and a six-sample approximation of moving low fog. High adds a 1K HDR sky for city and mission lighting, HDR reflections for the bike ride, and a local planar reflection of the wet ride. The city mirror also runs on Balanced in the rain. The motorcycle routes retain their illustrated skyline. On software WebGL, Balanced falls back to Performance.
+
+The Electronic City asphalt uses a tessellated plane with displacement, bump, occlusion and roughness maps. Mission streets use bump, occlusion and roughness. Vehicle bodywork uses clearcoat. The rides include particle spray driven by speed. Higher settings and 4K rendering can be demanding on phones. Run `GAME_URL=http://127.0.0.1:4173/ node tests/graphics.mjs` with the preview running to check the High path. Use SHOTS to save test frames.

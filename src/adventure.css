@@ -1,0 +1,217 @@
+#storySelect {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  background: #081518;
+  border-radius: 14px;
+  padding: 4px;
+  margin: 8px 0 14px;
+}
+#storySelect button {
+  border-radius: 10px;
+  padding: 11px;
+  color: #e2dccc;
+  font-weight: 600;
+}
+#storySelect button[aria-pressed='true'] {
+  background: #ffcb79;
+  color: #261a0d;
+}
+#freeRide {
+  border-radius: 25px;
+  padding: 0 15px;
+  background: #061417cb;
+  border: 1px solid #f0c59777;
+  color: #ffda91;
+  font-weight: 600;
+  gap: 8px;
+}
+#waypoint {
+  position: absolute;
+  top: 31%;
+  z-index: 2;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  text-shadow: 0 2px 4px #000a;
+}
+#waypoint span {
+  display: grid;
+  place-items: center;
+  color: #f9b843;
+  rotate: -90deg;
+  width: 38px;
+  height: 38px;
+  font-size: 23px;
+  border-radius: 100%;
+  background: #11191beb;
+  border: 2px solid #ffbf60;
+}
+#waypoint b {
+  background: #161713d4;
+  font-size: 14px;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+#radar {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#entries .routeMap {
+  width: 100%;
+  height: min(45dvh, 370px);
+  grid-column: 1/-1;
+  background: #102327;
+  border-radius: 12px;
+}
+#cinema.navigating #filmTop {
+  pointer-events: none;
+}
+#cinema.navigating #filmTop button {
+  pointer-events: auto;
+}
+#cinema.navigating #location {
+  color: #ffcf79;
+}
+#cinema #arrived {
+  background: #ffcb79;
+  color: #251300;
+}
+#cinema.navigating #filmTop > div {
+  background: #091924ba;
+  border-left: 3px solid #ffc768;
+  border-radius: 4px;
+  padding: 6px 12px;
+}
+#cinema.navigating #filmTop small {
+  letter-spacing: 0.055em;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #extras {
+    flex-direction: row;
+    gap: 5px;
+    max-width: 55%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #freeRide {
+    font-size: 14px;
+    padding: 0 10px;
+  }
+  #hud .goal {
+    max-width: 45%;
+  }
+  #hud.motor #freeRide {
+    display: none;
+  }
+  #cinema.navigating #filmTop {
+    flex-wrap: nowrap;
+    font-size: 13px;
+    gap: 5px;
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  #cinema.navigating #filmTop button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  #cinema.navigating #filmTop > div {
+    flex-basis: auto;
+  }
+  #cinema.navigating #activities {
+    max-width: 55%;
+    gap: 5px;
+  }
+  #cinema.navigating #activities button {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  #cinema.navigating #activities #task {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  html:not(.wide-game) #cinema.navigating #filmTop {
+    flex-wrap: wrap;
+  }
+  html:not(.wide-game) #cinema.navigating #filmTop > div {
+    flex-basis: 100%;
+    margin-bottom: 5px;
+  }
+  html:not(.wide-game) #freeRide {
+    position: absolute;
+    right: 0;
+    top: calc(4.5vh + 220px);
+    min-height: 40px;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 480px) {
+  #storySelect {
+    margin: 5px 0;
+  }
+  #storySelect button {
+    padding: 8px;
+  }
+}
+#entries .routeMap {
+  height: min(75dvh, 570px);
+}
+#entries.hasMap h3 {
+  color: #ffcf85;
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #entries.hasMap {
+    grid-template-columns: 1.6fr 1fr;
+  }
+  #entries.hasMap .routeMap {
+    grid-column: 1;
+    grid-row: 1/6;
+    height: 65dvh;
+  }
+  #entries.hasMap h3 {
+    grid-column: 2;
+  }
+  #entries.hasMap button {
+    grid-column: 2;
+  }
+  #directory:has(.hasMap) {
+    max-height: 94dvh;
+  }
+}
+#waypoint {
+  top: 23%;
+}
+#hud.motor #action {
+  left: calc(var(--side) + var(--thumb) * 0.5);
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom) + var(--thumb) + 3vmin);
+  font-size: 14px;
+}
+@media (min-width: 761px) and (pointer: fine) {
+  #hud.motor #action {
+    left: 50%;
+    bottom: 6vh;
+  }
+}
+#railStatus {
+  position: absolute;
+  z-index: 4;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  font: 600 19px 'Barlow Condensed';
+  border-radius: 12px;
+  background: #061520d6;
+}
+#walkUI.rail #radar,
+#walkUI.rail #view {
+  display: none;
+}
+@media (max-width: 640px) {
+  #hud .goal {
+    max-width: 40%;
+  }
+}

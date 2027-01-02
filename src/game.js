@@ -1,4 +1,7 @@
+import { expose, daylight } from './optics'
 import { bindStick, pedals, landscape, viewport, relative } from './touch'
+import { railCab } from './rail'
+import { roadBike } from './props'
 import { conversation } from './conversation'
 import { room, activities } from './interiors'
 import { play, footfall } from './audio'
@@ -53,6 +56,7 @@ export async function createGame(prefs, ui) {
     scene.environmentIntensity = 0.52
   }
   scene.backgroundRotation.y = 2.09
+  scene.environmentRotation.y = 2.09
   // Keep the horizon behind the fog even on low draw distances.
   const horizon = new T.Mesh(
     new T.CylinderGeometry(1, 1, 0.6, 48, 1, true),
@@ -69,9 +73,13 @@ export async function createGame(prefs, ui) {
   sun.shadow.bias = -0.00035
   scene.add(ambient, sun, sun.target)
   const city = buildCity(scene, { wall, asphalt })
+  const metro = railCab(city.train, 'z', 26, -213, 213, 24, 26)
   const player = human(scene, cast),
+    bike = roadBike(scene),
     sedan = vehicle(scene, 0x98a9b9, false, true),
     auto = vehicle(scene, 0x007041, true, true)
+  bike.add(shade(1.25, 2.8))
+  let nearbyCar
   const shot = conversation(renderer, cast)
   let car = sedan,
     inside = null,
@@ -99,7 +107,7 @@ export async function createGame(prefs, ui) {
     const obj =
       i < 14
         ? human(scene, cast, (i % 3) + 1, [0x315596, 0x85315a, 0xbdb6a7, 0x915743][i % 4])
-        : vehicle(scene, [0xb43225, 0xe9e9e5, 0x245263, 0x414342, 0x008342][i % 5], i % 5 === 4)
+        : vehicle(scene, [0xb43225, 0xe9e9e5, 0x245263, 0x414342, 0x008342][i % 5], i % 5 === 4, true)
     const data = { obj, onX, dir, street, s: ((i * 57) % 352) - 176, v: i < 14 ? 1.16 : 6.2 + (i % 6) }
     obj.rotation.y = (onX ? pi / 2 : 0) + (dir < 0 ? pi : 0)
     ;(i < 14 ? walkers : traffic).push(data)
@@ -194,6 +202,8 @@ export async function createGame(prefs, ui) {
   window.addEventListener('resize', resize)
   function configure() {
     resize()
+    renderer.filmQuality = prefs.quality
+    daylight(scene, renderer)
     renderer.shadowMap.enabled = prefs.quality > 0
     state = prefs.weather || [3, 2, 1, 2][Math.floor(time / 70) % 4]
     wet = state === 3 ? 1 : 0
@@ -216,6 +226,9 @@ export async function createGame(prefs, ui) {
   function travel(i, start = false) {
     if (inside) leaveRoom()
     driver.visible = false
+    if (player.parent !== scene) scene.add(player)
+    player.rotation.set(0, 0, 0)
+    player.scale.setScalar(1)
     car = sedan
     const p = places[i],
       xAxis = direction(p) === 'x'
@@ -252,6 +265,10 @@ export async function createGame(prefs, ui) {
     auto.rotation.y = car.rotation.y + pi
     if (xAxis) auto.position.x += 5.6
     else auto.position.z += 5.6
+    bike.position.copy(sedan.position)
+    if (xAxis) bike.position.x -= 4.6
+    else bike.position.z -= 4.6
+    bike.rotation.set(0, sedan.rotation.y, 0)
     auto.rotation.z = 0
     $('#speed').textContent = ''
     updateCamera()
@@ -320,6 +337,17 @@ export async function createGame(prefs, ui) {
     )
   }
   function enterExit() {
+    if (driving && car === city.train) {
+      driving = false
+      speed = 0
+      player.visible = true
+      car = sedan
+      resetInputs()
+      yaw = 0
+      tilt = 0.18
+      hud()
+      return
+    }
     if (driving) {
       let ok = false
       for (const ang of [0, pi, pi / 2, -pi / 2]) {
@@ -328,6 +356,7 @@ export async function createGame(prefs, ui) {
           .clone()
           .add(new T.Vector3(cos(car.rotation.y + ang) * d, 0, -sin(car.rotation.y + ang) * d))
         if (!blocked(p, 0.28)) {
+          scene.add(player)
           player.position.copy(p)
           ok = true
           break
@@ -341,11 +370,17 @@ export async function createGame(prefs, ui) {
       tilt = 0.235
     }
     if (driving) car.rotation.z = 0
-    if (car === sedan) play('door', 0.66, driving ? 0.95 : 1.03)
+    if (car.userData.kind === 'car') play('door', 0.66, driving ? 0.95 : 1.03)
     driving = !driving
     resetInputs()
-    driver.visible = car === auto && driving
-    player.visible = !driving
+    if (driving && car.userData.kind === 'auto') car.add(driver)
+    driver.visible = car.userData.kind === 'auto' && driving
+    player.visible = !driving || car === bike
+    if (driving && car === bike) {
+      bike.add(player)
+      player.position.set(0, 0.36, -0.08)
+      player.rotation.set(0, 0, 0)
+    }
     if (!driving) {
       tilt = 0.18
       $('#speed').textContent = ''
@@ -360,6 +395,8 @@ export async function createGame(prefs, ui) {
   }
   function take(v) {
     if (frozen || driving || inside || range(v.position, player.position) > 8) return
+    const moving = traffic.find((t) => t.obj === v)
+    if (moving) moving.parked = true
     car = v
     enterExit()
   }
@@ -370,6 +407,20 @@ export async function createGame(prefs, ui) {
     else openRoom(doorNear())
   }
   $('#door').onclick = door
+  $('#metro').onclick = () => {
+    if (frozen || driving || inside || range(player.position, places[0]) > 16) return
+    car = city.train
+    driving = true
+    player.visible = false
+    yaw = 0
+    metro.start()
+    resetInputs()
+    hud()
+  }
+  $('#cityBike').onclick = () => take(bike)
+  $('#streetCar').onclick = () => {
+    if (nearbyCar) take(nearbyCar.obj)
+  }
   $('#auto').onclick = () => take(auto)
   $('#selfie').onclick = () => ui.selfie()
   $('#action').onclick = interact
@@ -382,6 +433,8 @@ export async function createGame(prefs, ui) {
       e.preventDefault()
     keys.add(e.code)
     if (e.code === 'KeyE') interact()
+    if (e.code === 'KeyT' && nearbyCar) take(nearbyCar.obj)
+    if (e.code === 'KeyG') take(bike)
     if (e.code === 'KeyF') take(auto)
     if (e.code === 'KeyB') door()
     if (e.code === 'KeyV') ui.selfie()
@@ -431,8 +484,34 @@ export async function createGame(prefs, ui) {
       r = clamp(key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + joy.x, -1, 1)
     if (driving) {
       const brake = key('Space', 'Boost') || touch.brake
-      const rick = car === auto
-      speed = clamp(speed + dt * f * (speed * f < 0 ? 19 : rick ? 6.7 : 9.4), rick ? -5 : -9, rick ? 16 : 26)
+      if (car === city.train) {
+        $('#speed').textContent = metro.drive(dt, f, brake)
+        return
+      }
+      const rick = car.userData.kind === 'auto',
+        motor = car === bike
+      if (motor) {
+        const { pose, body, legs, knees, feet } = player.userData
+        pose(time, 0, 0, false, 0, true, true)
+        body.rotation.x = 0.25
+        for (const i of [0, 1]) {
+          const side = i ? 1 : -1
+          legs[i].rotation.set(-1.09, side * 0.23, side * 0.28)
+          knees[i].rotation.x = 1.89
+          feet[i].rotation.x = -0.8
+        }
+        bike.rotation.z = T.MathUtils.damp(
+          bike.rotation.z,
+          -r * Math.min(0.32, Math.abs(speed) * 0.027),
+          5,
+          dt,
+        )
+      }
+      speed = clamp(
+        speed + dt * f * (speed * f < 0 ? 19 : motor ? 11.4 : rick ? 6.7 : 9.4),
+        rick ? -5 : -9,
+        rick ? 16 : 26,
+      )
       if (rick) {
         driver.userData.pose(time, 0, 0, false, 0, true, true)
         car.rotation.z += (-r * speed * 0.0025 - car.rotation.z) * Math.min(dt * 8, 1)
@@ -440,15 +519,22 @@ export async function createGame(prefs, ui) {
       }
       if (!f || brake) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - dt * (brake ? 28 : 4))
       const p = car.position,
-        turn = (r * (rick ? 2.38 : 1.88) * dt * clamp(speed / 3, -1, 1)) / (1 + Math.abs(speed) * 0.018)
+        turn =
+          (r * (motor ? 2.66 : rick ? 2.38 : 1.88) * dt * clamp(speed / 3, -1, 1)) /
+          (1 + Math.abs(speed) * 0.018)
       car.rotation.y -= turn
       const vec = new T.Vector3(sin(car.rotation.y), 0, cos(car.rotation.y))
       const next = p.clone().addScaledVector(vec, speed * dt)
       if (
         (rick ? [-0.78, 0, 0.78] : [-1.26, 0, 1.26]).some((d) =>
-          blocked(next.clone().addScaledVector(vec, d), rick ? 0.68 : 0.98),
+          blocked(next.clone().addScaledVector(vec, d), motor ? 0.45 : rick ? 0.68 : 0.98),
         ) ||
-        range(next, (rick ? sedan : auto).position) < 2.88 ||
+        [sedan, auto, bike].some(
+          (o) =>
+            o !== car &&
+            range(next, o.position) < (o === bike || motor ? 2 : 2.88) &&
+            range(next, o.position) < range(p, o.position),
+        ) ||
         pavement(next) ||
         traffic.some(
           (t) => range(t.obj.position, next) < 2.8 && range(t.obj.position, p) > range(t.obj.position, next),
@@ -460,7 +546,8 @@ export async function createGame(prefs, ui) {
         car.userData.roll(speed * dt, r, dt)
       }
       if (!drag && (time - lookTime > 1.35 || r)) yaw += delta(yaw, pi - car.rotation.y) * Math.min(1, dt * 6)
-      $('#speed').textContent = (rick ? 'Auto · ' : '') + Math.round(Math.abs(speed) * 3.6) + ' km/h'
+      $('#speed').textContent =
+        (motor ? 'Bike · ' : rick ? 'Auto · ' : '') + Math.round(Math.abs(speed) * 3.6) + ' km/h'
     } else {
       $('#speed').textContent = ''
       const l = Math.hypot(f, r),
@@ -479,6 +566,7 @@ export async function createGame(prefs, ui) {
           (!inside &&
             (range(q, sedan.position) < 1.68 ||
               range(q, auto.position) < 1.12 ||
+              range(q, bike.position) < 0.69 ||
               castMembers.some((n) => n.visible && range(q, n.position) < 0.6)))
         if (!hit({ x: p.x + dx, z: p.z })) p.x += dx
         if (!hit({ x: p.x, z: p.z + dz })) p.z += dz
@@ -498,7 +586,17 @@ export async function createGame(prefs, ui) {
       p.x += (innerWidth / innerHeight < 0.7 ? 0.29 : 0.58) * cos(yaw)
       p.z += (innerWidth / innerHeight < 0.7 ? 0.29 : 0.58) * sin(yaw)
     }
-    const d = driving ? (car === auto ? 5.4 : 7.65) : inside ? 2.58 : window.innerWidth < 600 ? 3.42 : 2.94
+    const d = driving
+      ? car === bike
+        ? 4.65
+        : car.userData.kind === 'auto'
+          ? 5.4
+          : 7.65
+      : inside
+        ? 2.58
+        : window.innerWidth < 600
+          ? 3.42
+          : 2.94
     const ray = new T.Vector3(-sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt))
     let len = d
     for (let i = 0.5; i <= d; i += 0.17) {
@@ -510,6 +608,8 @@ export async function createGame(prefs, ui) {
     }
     camera.position.copy(p).addScaledVector(ray, len)
     camera.lookAt(p)
+    city.canopy.visible = !(driving && car === city.train)
+    if (driving && car === city.train) metro.camera(camera)
     const size = camera.far * 0.87
     horizon.position.set(p.x, -0.245 * size, p.z)
     horizon.scale.setScalar(size)
@@ -554,7 +654,8 @@ export async function createGame(prefs, ui) {
       $('#sky').textContent = skyText = txt
     }
     ui.ambience(wet, driving ? speed : null, {
-      auto: car === auto,
+      rail: car === city.train && driving,
+      auto: car.userData.kind === 'auto',
       accelerating: driving && (key('KeyW', 'ArrowUp') || touch.gas || joy.y > 0.1),
       listener: focus().position,
       train: city.train.position,
@@ -565,8 +666,9 @@ export async function createGame(prefs, ui) {
   }
   function simulate(dt) {
     const pos = focus().position
-    city.train.position.z = ((time * 12 + 185) % 520) - 260
+    if (!driving || car !== city.train) city.train.position.z = ((time * 12 + 185) % 520) - 260
     for (const t of [...traffic, ...walkers]) {
+      if (t.parked) continue
       const walk = t.v < 2,
         lane = t.street + t.dir * (t.onX ? -1 : 1) * (walk ? 10.1 : 3.04)
       let next = t.s + dt * t.dir * t.v
@@ -593,6 +695,16 @@ export async function createGame(prefs, ui) {
   function hud() {
     const p = focus().position,
       el = $('#action')
+    nearbyCar = null
+    if (!inside && !driving)
+      for (const t of traffic) {
+        const d = range(t.obj.position, p)
+        if (d < 5.5 && (!nearbyCar || d < range(nearbyCar.obj.position, p))) nearbyCar = t
+      }
+    $('#metro').hidden = !!inside || driving || range(player.position, places[0]) > 16
+    $('#cityBike').hidden = !!inside || driving || range(bike.position, p) > 8
+    $('#streetCar').hidden = !nearbyCar
+    if (nearbyCar) $('#streetCar').textContent = 'T · Take ' + nearbyCar.obj.userData.kind
     if (inside) {
       $('#auto').hidden = $('#horn').hidden = $('#selfie').hidden = true
       const desk = range(inside.desk, p) < 2.35
@@ -633,9 +745,13 @@ export async function createGame(prefs, ui) {
       (nearby
         ? 'Talk to ' + names[places[i].person]
         : driving
-          ? car === auto
-            ? 'Exit auto'
-            : 'Exit car'
+          ? car === city.train
+            ? 'Exit metro'
+            : car === bike
+              ? 'Get off bike'
+              : car.userData.kind === 'auto'
+                ? 'Exit auto'
+                : 'Exit car'
           : useAuto
             ? 'Drive auto'
             : 'Enter car')
@@ -707,6 +823,7 @@ export async function createGame(prefs, ui) {
       ctx.fillText(i + 1, t.x, t.z)
     })
     if (!driving) {
+      dot(bike.position.x, bike.position.z, full ? 4 : 2.9, '#ffaa33')
       dot(sedan.position.x, sedan.position.z, full ? 4 : 2.9, '#59dff9')
       dot(auto.position.x, auto.position.z, full ? 4 : 2.9, '#5eed83')
     }
@@ -753,7 +870,7 @@ export async function createGame(prefs, ui) {
         hud()
       }
       inside.actors.forEach((n, i) => n.userData.pose(time + i, 0, 0, false, 0, true))
-      renderer.render(inside.scene, camera)
+      expose(renderer, inside.scene, camera)
       return
     }
     move(dt)
@@ -761,7 +878,7 @@ export async function createGame(prefs, ui) {
     updateCamera()
     weather(dt)
     hud()
-    renderer.render(scene, camera)
+    expose(renderer, scene, camera, 0, 0.003 + wet * 0.009, wet > 0.5 ? 0xf3f9ff : 0xfffaf3)
   })
   return {
     pause,

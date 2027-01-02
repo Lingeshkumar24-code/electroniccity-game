@@ -391,13 +391,20 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
 
 export function vehicle(scene, color, auto = false, playable = false) {
   const g = group(scene)
+  g.userData.kind = auto ? 'auto' : 'car'
   const blackPlate = 0x242529,
     piHalf = Math.PI / 2,
     tyre = 0x121317,
     trim = 0x202229,
     chrome = 0xbcbebd
   const glass = new T.MeshStandardMaterial({ color: 0x344653, metalness: 0.54, roughness: 0.18 })
-  const body = new T.MeshStandardMaterial({ color, metalness: 0.48, roughness: 0.21 })
+  const body = new T.MeshPhysicalMaterial({
+    color,
+    metalness: 0.48,
+    roughness: 0.27,
+    clearcoat: 0.87,
+    clearcoatRoughness: 0.12,
+  })
   const rear = paint(0xff2614, false),
     light = paint(0xfff5c3, false)
   if (auto) {

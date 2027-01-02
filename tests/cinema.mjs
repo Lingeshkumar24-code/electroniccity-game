@@ -65,6 +65,7 @@ try {
   }
   await shot('title')
   await click('#tamil')
+  await click('[data-play=film]')
   assert.equal(await p.locator('#editions button').count(), 5)
   assert.ok(await p.isVisible('#language'))
   await shot('languages')
@@ -219,6 +220,7 @@ try {
         localStorage.setItem('again-v1', JSON.stringify({ chapter: 14, line: 3, done: [] }))
       })
       await click('#tamil')
+      await click('[data-play=film]')
       assert.ok(await p.isChecked('#resumeSave'))
       await click('[data-lang="en"]')
       await p.waitForSelector('#words:visible')

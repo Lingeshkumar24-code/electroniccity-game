@@ -679,3 +679,14 @@ language-specific voice models and attribution as the film. Kayal's new
 lines include a synthetic breath layer. The lake skyline and rain tree
 textures are generated artwork. The music and ambience reuse the game's
 original audio.
+
+The Fourth Bell
+The estate cover and ghost artwork are generated images. The original
+horror score and bell effect were created with Sound for this game.
+The house uses procedural textures and the existing storm audio.
+
+High quality lighting and street materials
+Sunset Fairway 1K Radiance HDR panorama and Asphalt 02 1K ARM and displacement maps
+CC0 from Poly Haven
+https://polyhaven.com/a/sunset_fairway
+https://polyhaven.com/a/asphalt_02

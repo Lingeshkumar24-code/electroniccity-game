@@ -1,4 +1,7 @@
+import { expose, daylight, relief } from './optics'
 import * as T from 'three'
+import { railCab } from './rail'
+import { routeField } from './navigation'
 import { sites, placeAt } from './heart'
 import { vehicle, box, cyl, mesh, paint, group, batch } from './models'
 import { roadBike } from './props'
@@ -38,6 +41,7 @@ export function createValley(people, renderer, lettering, software) {
     hill.scale.set(33 + random() * 47, 25 + random() * 63, 32 + random() * 22)
   }
   const lanes = [0, 1].map(() => new T.MeshStandardMaterial({ color: 0x41474a }))
+  let ready = false
   function surfaces(road, clouds) {
     for (const [i, material] of lanes.entries()) {
       const texture = road.clone()
@@ -47,6 +51,7 @@ export function createValley(people, renderer, lettering, software) {
       texture.anisotropy = 4
       texture.needsUpdate = true
       material.map = texture
+      relief(material, false)
       material.color.set(0xc9d0d1)
       material.needsUpdate = true
     }
@@ -64,6 +69,8 @@ export function createValley(people, renderer, lettering, software) {
       tex.colorSpace = T.SRGBColorSpace
       scene.environment = tex
     }
+    ready = true
+    daylight(scene, renderer)
   }
   for (let i = -2; i <= 2; i++) {
     box(ground, lanes[0], 20, -0.029, 40 * i, 180, 0.05, 7)
@@ -197,16 +204,24 @@ export function createValley(people, renderer, lettering, software) {
     }
   }
   for (const i of [-1, 1]) for (const j of [-1, 1]) cyl(ground, metal, 40 + 9 * i, 3, -39 + 5 * j, 0.073, 6)
-  // Train coaches beyond the platform.
+  // Elevated railway with a driver-operated shuttle.
+  const train = group(scene, 40, 12.6, 25)
+  const rail = railCab(train, 'x', 40, -50, 89, 17.2, 14)
+  let trainDriving = false
+  const trainStatus = document.querySelector('#railStatus')
+  box(ground, 0x525354, 17, 12, 25, 226, 0.95, 4.6)
+  for (let x = -60; x < 110; x += 24) cyl(ground, 0x767b78, x, 5.85, 25, 0.55, 11.7)
+  for (const s of [-1, 1]) box(ground, metal, 17, 12.53, 25 + s * 0.74, 226, 0.11, 0.12)
+
   for (let j = -1; j <= 1; j++) {
-    const x = 40 + j * 11.6
-    box(ground, 0x28537a, x, 1.8, 25, 11.3, 3.1, 3.7)
-    box(ground, 0x9fbbc6, x, 3.44, 25, 11.32, 0.26, 3.7)
-    box(ground, 0xfdf0b1, x, 1.25, 26.9, 11.3, 0.16, 0.12)
-    for (let i = -4; i <= 4; i++) box(ground, light, x + i * 1.15, 2.3, 26.9, 0.81, 0.88, 0.12)
-    blocks.push([x, 25, 5.85, 2.05])
+    const x = j * 11.6
+    box(train, 0x28537a, x, 1.8, 0, 11.3, 3.1, 3.7)
+    box(train, 0x9fbbc6, x, 3.44, 0, 11.32, 0.26, 3.7)
+    box(train, 0xfdf0b1, x, 1.25, 1.9, 11.3, 0.16, 0.12)
+    for (let i = -4; i <= 4; i++) box(train, light, x + i * 1.15, 2.3, 1.9, 0.81, 0.88, 0.12)
+    for (const dir of [-1, 1]) box(train, 0x203045, x + dir * 5.67, 2, 0, 0.12, 1.43, 3.2)
   }
-  for (let j = 0; j < 3; j++) box(ground, metal, 40, 0.07, 25 + j - 1, 60, 0.15, 0.15)
+  batch(train)
   const streets = neighbourhood(scene, blocks, random, lettering, software)
   const radar = createRadar()
   batch(ground)
@@ -227,7 +242,26 @@ export function createValley(people, renderer, lettering, software) {
     sun.shadow.bias = -0.0004
     sun.shadow.mapSize.set(1024, 1024)
   }
-  const auto = roadBike(scene)
+  const fleet = {
+    bike: roadBike(scene),
+    car: vehicle(scene, 0x377291, false, true),
+    auto: vehicle(scene, 0x057c54, true, true),
+  }
+  for (const obj of Object.values(fleet)) obj.visible = false
+  let auto = fleet.bike,
+    field,
+    points = []
+  const beacon = group(scene)
+  const gold = new T.MeshBasicMaterial({
+    color: 0xffbd4b,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+  })
+  const circle = mesh(beacon, new T.RingGeometry(2.75, 3, 48), gold, 0, 0.11, 0)
+  circle.rotation.x = -Math.PI / 2
+  const pin = mesh(beacon, new T.OctahedronGeometry(0.55), gold, 0, 3, 0)
+  const waypoint = document.querySelector('#waypoint')
   const headlights = new T.SpotLight(0xffe1ac, 0, 22, 0.5, 0.46, 1.42)
   auto.add(headlights, headlights.target)
   headlights.position.set(0, 0.73, 1.28)
@@ -301,7 +335,39 @@ export function createValley(people, renderer, lettering, software) {
       elbows[i].rotation.x = driver ? -0.51 : -1.03
     }
   }
-  function drive() {
+  function nearby() {
+    return streets.traffic
+      .filter((t) => t.obj !== auto || !driving)
+      .filter((t) => t.obj.position.distanceTo(hero.position) < 7)
+      .sort((a, b) => a.obj.position.distanceTo(hero.position) - b.obj.position.distanceTo(hero.position))
+  }
+  function drive(kind = 'bike') {
+    if (trainDriving) {
+      trainDriving = driving = false
+      trainStatus.hidden = true
+      stamp = ''
+      speed = 0
+      return
+    }
+    if (kind === 'train' && !driving) {
+      trainDriving = driving = true
+      rail.start()
+      waypoint.hidden = true
+      ambience(0.58, null)
+      trainStatus.hidden = false
+      notify(8, '', true, false, false, 0, true, 999)
+      return
+    }
+    if (!driving) {
+      if (typeof kind === 'object') {
+        if (!nearby().includes(kind)) return
+        kind.parked = true
+        auto = kind.obj
+        hero.position.copy(auto.position)
+        yaw = Math.PI - auto.rotation.y
+      } else auto = fleet[kind]
+      auto.add(headlights, headlights.target)
+    }
     if (!driving && obstructed(hero.position.x, hero.position.z, 1)) {
       document.querySelector('#task').textContent = 'Move into the road to ride'
       return
@@ -318,7 +384,7 @@ export function createValley(people, renderer, lettering, software) {
     }
     play('door', 0.55)
     driving = !driving
-    auto.visible = driving
+    auto.visible = driving || !Object.values(fleet).includes(auto)
     speed = amount = 0
     sit = false
     stamp = ''
@@ -326,11 +392,16 @@ export function createValley(people, renderer, lettering, software) {
   const lerpAngle = (current, goal, k) =>
     current + Math.atan2(Math.sin(goal - current), Math.cos(goal - current)) * k
   function start(i, s, update, journey) {
+    if (ready) daylight(scene, renderer)
+    trainDriving = false
+    trainStatus.hidden = true
     trip = journey || {}
     speed = 0
     pitch = 0
     driving = false
-    auto.visible = false
+    if (Object.values(fleet).includes(auto)) auto.visible = false
+    else auto.visible = true
+    auto = fleet.bike
     partnerStride = 0
     state = s
     notify = update
@@ -352,7 +423,13 @@ export function createValley(people, renderer, lettering, software) {
       actor.userData.site = -1
       actor.userData.round = actor.userData.gaze = 0
     }
-    hero.position.set(sites[i][1], 0, sites[i][2] + 2)
+    hero.position.set(sites[i][1], 0, sites[i][2] + (trip.destination === 0 && i === 2 ? 0 : 2))
+    const goal = sites[trip.destination]
+    field = goal ? routeField(goal, obstructed) : null
+    points = field ? field(hero.position) : []
+    if (points.length) yaw = Math.atan2(points[0].x - hero.position.x, hero.position.z - points[0].z)
+    beacon.visible = !!goal
+    if (goal) beacon.position.set(goal[1], 0, goal[2])
     hero.rotation.y = Math.PI - yaw
     if (trip.partner) {
       const pal = people[trip.partner]
@@ -363,6 +440,20 @@ export function createValley(people, renderer, lettering, software) {
     }
   }
   function frame(dt, t, aspect) {
+    if (trainDriving) {
+      const throttle = T.MathUtils.clamp(
+        Number(!!pedal.gas || keys.has('w')) - Number(keys.has('s')) + axis.y,
+        -1,
+        1,
+      )
+      trainStatus.textContent = rail.drive(dt, throttle, pedal.brake || keys.has(' '))
+      rail.camera(camera)
+      camera.aspect = aspect
+      camera.updateProjectionMatrix()
+      rain.position.copy(camera.position)
+      renderer.render(scene, camera)
+      return
+    }
     const pos = hero.position
     state.hour += dt / 22
     if (state.hour >= 24) {
@@ -383,7 +474,11 @@ export function createValley(people, renderer, lettering, software) {
             1,
           )
     if (walk) sit = false
-    const targetSpeed = driving ? walk * (walk < 0 ? 4 : 12) : walk * (run ? 5.1 : 1.84)
+    const motor = auto.userData.kind === 'bike',
+      rick = auto.userData.kind === 'auto'
+    const targetSpeed = driving
+      ? walk * (walk < 0 ? 4 : motor ? 15 : rick ? 11 : 19)
+      : walk * (run ? 5.1 : 1.84)
     speed = T.MathUtils.damp(speed, targetSpeed, driving ? (pedal.brake ? 8 : walk ? 1.48 : 3.1) : 11, dt)
     if (Math.abs(speed) < 0.025) speed = 0
     yaw += turn * dt * (driving ? Math.sign(speed) * Math.min(1.37, Math.abs(speed) * 0.4) : 2.08)
@@ -393,8 +488,16 @@ export function createValley(people, renderer, lettering, software) {
       lastZ = pos.z
     const dx = step * Math.sin(yaw),
       dz = -step * Math.cos(yaw)
-    if (!obstructed(pos.x + dx, pos.z, driving ? 0.96 : 0)) pos.x += dx
-    if (!obstructed(pos.x, pos.z + dz, driving ? 0.96 : 0)) pos.z += dz
+    const canMove = (x, z) =>
+      !obstructed(x, z, driving ? (motor ? 0.68 : 1.16) : 0) &&
+      !streets.traffic.some(({ obj }) => {
+        if (obj === auto && driving) return false
+        const p = obj.position,
+          d = Math.hypot(p.x - x, p.z - z)
+        return d < (driving ? 2.36 : 1.06) && d < Math.hypot(p.x - pos.x, p.z - pos.z)
+      })
+    if (canMove(pos.x + dx, pos.z)) pos.x += dx
+    if (canMove(pos.x, pos.z + dz)) pos.z += dz
     const travel = Math.hypot(pos.x - lastX, pos.z - lastZ)
     if (travel < Math.abs(step) * 0.1) speed = 0
     const sprint = !driving && Math.abs(speed) > 2.8
@@ -416,9 +519,10 @@ export function createValley(people, renderer, lettering, software) {
       auto.userData.roll(travel * Math.sign(speed), turn, dt)
       auto.visible = !first
       headlights.intensity = (1 - day) * 42
-      rider(hero, true)
+      if (motor) rider(hero, true)
+      if (!motor && !rick) hero.visible = false
       hero.rotation.y = auto.rotation.y
-      drivingPosition.set(0, 0.38, -0.095).applyQuaternion(auto.quaternion)
+      drivingPosition.set(0, motor ? 0.38 : 0.11, motor ? -0.095 : 0.12).applyQuaternion(auto.quaternion)
       pos.add(drivingPosition)
     } else {
       hero.userData.body.rotation.z -= turn * 0.078 * amount
@@ -451,17 +555,21 @@ export function createValley(people, renderer, lettering, software) {
       train: { x: 40, z: 25 },
       time: t,
       valley: true,
-      auto: false,
+      auto: rick,
       accelerating: walk > 0,
     })
     for (const [id, actor] of Object.entries(people)) {
       if (actor === partner) {
         actor.visible = true
         if (driving) {
-          actor.position.set(0, 0.4, -0.523).applyQuaternion(auto.quaternion).add(auto.position)
+          actor.visible = (motor || rick) && !first
+          actor.position
+            .set(0, motor ? 0.4 : 0.08, -0.523)
+            .applyQuaternion(auto.quaternion)
+            .add(auto.position)
           actor.rotation.y = auto.rotation.y
           actor.userData.pose(t + 1, 0, 0, false, 0, true)
-          rider(actor, false)
+          if (motor) rider(actor, false)
         } else {
           // Stay beside Lingesh, fall behind at narrow corners and stop facing him.
           const facing = hero.rotation.y
@@ -540,7 +648,20 @@ export function createValley(people, renderer, lettering, software) {
       shadows[id].visible = actor.visible
     }
     if (driving) near = ''
-    const meters = radar(pos, yaw, sites[trip.destination])
+    if (field) points = field(pos)
+    pin.position.y = 3 + 0.23 * Math.sin(t * 2.9)
+    pin.rotation.y = t
+    const meters = radar(pos, yaw, sites[trip.destination], points)
+    waypoint.hidden = !field || meters <= 6
+    if (!waypoint.hidden) {
+      const next =
+        points.find((p) => Math.hypot(p.x - pos.x, p.z - pos.z) > 3) || points.at(-1) || beacon.position
+      const bearing = Math.atan2(next.x - pos.x, pos.z - next.z) - yaw
+      const off = Math.atan2(Math.sin(bearing), Math.cos(bearing))
+      waypoint.style.left = 50 + T.MathUtils.clamp((off / (aspect * 0.68)) * 44, -39, 39) + '%'
+      waypoint.firstElementChild.style.transform = 'rotate(' + off + 'rad)'
+      waypoint.lastElementChild.textContent = meters + ' m'
+    }
     const key = [place, wet, driving, meters, Math.floor(hour * 12), near, first, sit, best < 6].join()
     if (key !== stamp) {
       stamp = key
@@ -612,7 +733,7 @@ export function createValley(people, renderer, lettering, software) {
     )
     camera.aspect = aspect
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
+    expose(renderer, scene, camera, 0, wet ? 0.018 : 0.006, wet ? 0xf2faff : 0xfffaf5)
     if (driving) pos.sub(drivingPosition)
   }
   const axis = { x: 0, y: 0 },
@@ -620,6 +741,13 @@ export function createValley(people, renderer, lettering, software) {
   return {
     axis,
     pedal,
+    nearby,
+    get nav() {
+      return { position: hero.position, site: trip.destination, points }
+    },
+    get kind() {
+      return trainDriving ? 'train' : auto.userData.kind
+    },
     get driving() {
       return driving
     },

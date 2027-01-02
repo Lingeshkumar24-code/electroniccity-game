@@ -1,7 +1,10 @@
 import './style.css'
 import './ride.css'
+import './adventure.css'
+import './house.css'
 import {
   createIcons,
+  Ghost,
   Film,
   Bike,
   ChevronLeft,
@@ -33,6 +36,7 @@ import linesKN from './kannada.json'
 import { enable, ambience, say, stopLine } from './audio'
 const $ = (s) => document.querySelector(s),
   icons = {
+    Ghost,
     Film,
     Bike,
     ChevronLeft,
@@ -182,6 +186,9 @@ function help() {
     ['Sprint on foot', 'Shift'],
     ['Brake in car', 'Space'],
     ['Drive nearby auto', 'F'],
+    ['Ride nearby motorcycle', 'G'],
+    ['Take nearby traffic vehicle', 'T'],
+    ['Drive at the station', 'Metro button'],
     ['Character view', 'V'],
     ['Enter office or university', 'B'],
     ['Horn', 'H'],
@@ -336,6 +343,7 @@ async function start(m) {
     objective()
     game.configure()
     game.travel(m === 'story' && slot.index ? slot.index : 0, true)
+    $('#freeRide').hidden = m !== 'free'
     $('#hud').hidden = false
     game.pause(false)
   } catch (e) {
@@ -364,6 +372,29 @@ filmLink()
 window.addEventListener('hashchange', filmLink)
 const language = $('#language')
 $('#langBack').onclick = () => language.close()
+let playMap = true,
+  fromCity = false
+function selectPlayback(map) {
+  playMap = map
+  for (const btn of document.querySelectorAll('[data-play]'))
+    btn.setAttribute('aria-pressed', String((btn.dataset.play === 'map') === map))
+  $('#interactive').parentNode.hidden = direct || map
+  saveChoice()
+}
+for (const btn of document.querySelectorAll('[data-play]'))
+  btn.onclick = () => selectPlayback(btn.dataset.play === 'map')
+$('#freeRide').onclick = () => {
+  if (mode !== 'free' || dialog) return
+  game.pause(true)
+  fromCity = true
+  selectLanguage(true)
+}
+language.addEventListener('close', () => {
+  if (mode === 'free' && fromCity) {
+    fromCity = false
+    game.pause(false)
+  }
+})
 let direct = false,
   route = 0
 for (const el of document.querySelectorAll('[data-route]'))
@@ -377,26 +408,33 @@ $('#tamil').onclick = () => selectLanguage(false)
 function selectLanguage(riding) {
   direct = riding
   $('#routeSelect').hidden = !riding
-  $('#interactive').parentNode.hidden = riding
+  $('#storySelect').hidden = riding
   $('#language h2').textContent = riding ? 'Choose a ride and language' : 'Choose your language'
 
+  selectPlayback(playMap)
+  language.showModal()
+}
+function saveChoice() {
   let save
   try {
-    save = JSON.parse(localStorage.getItem('again-v1'))
+    save = JSON.parse(localStorage.getItem(playMap ? 'again-map-v1' : 'again-v1'))
   } catch {}
   const choice = $('#saveChoice')
-  choice.hidden = riding || !save || save.finished
+  choice.hidden = direct || !save || save.finished
   if (!choice.hidden) {
     choice.innerHTML =
       '<label><input id="resumeSave" type="checkbox" checked> Continue from scene ' +
-      (Number(save.chapter) + 1) +
+      (Number(save.leg ?? save.chapter) + 1) +
       '</label>'
   }
-  language.showModal()
 }
 for (const el of document.querySelectorAll('#editions button'))
   el.onclick = async () => {
+    const returnToCity = fromCity
+    fromCity = false
     const edition = {
+      map: !direct && playMap,
+      returnToCity,
       language: el.dataset.lang,
       ride: direct ? route : null,
       quality: $('#ultra').checked,
@@ -406,12 +444,20 @@ for (const el of document.querySelectorAll('#editions button'))
     }
     language.close()
     mode = 'cinema'
+    $('#hud').hidden = true
     $('#home').hidden = true
     $('#loading').hidden = false
     $('#loading h2').textContent = 'Meendum Mudhal Murai'
     $('#loading span').textContent = direct ? 'Getting the bike ready…' : 'Loading the film…'
     enable(prefs.audio, prefs.volume)
     const leave = () => {
+      if (returnToCity) {
+        mode = 'free'
+        $('#hud').hidden = false
+        game.pause(false)
+        sync()
+        return
+      }
       mode = ''
       $('#home').hidden = false
       sync()
@@ -570,7 +616,8 @@ function talk(i) {
   advance()
 }
 window.addEventListener('keydown', (e) => {
-  if ($('#language').open || mode === 'cinema' || e.repeat || !$('#loading').hidden) return
+  if ($('#language').open || mode === 'house' || mode === 'cinema' || e.repeat || !$('#loading').hidden)
+    return
   if (e.code === 'Escape') {
     if (dialog) back()
     else if (mode && game) pause()
@@ -645,3 +692,27 @@ function activity(place) {
 }
 
 if (location.hash === '#ride') selectLanguage(true)
+if (location.hash === '#journey') selectLanguage(false)
+
+async function haunt() {
+  if (mode) return
+  mode = 'house'
+  $('#home').hidden = true
+  const leave = () => {
+    mode = ''
+    $('#home').hidden = false
+    sync()
+    ambience(0.72, null)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drizzle)
+  }
+  try {
+    const { enterHouse } = await import('./house')
+    enterHouse(prefs, leave)
+  } catch (e) {
+    console.error(e)
+    leave()
+    notify('The house could not load. Please reload.')
+  }
+}
+$('#haunt').onclick = haunt
+if (location.hash === '#escape') haunt()

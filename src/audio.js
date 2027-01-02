@@ -93,6 +93,11 @@ export function ambience(wet, speed, world) {
   const bed = world ? 1 : 0.42
   mix('city', 0.32 * cabin * bed)
   mix('rain', wet * 0.57 * cabin * bed)
+  if (world?.rail) {
+    mix('passing', 0)
+    mix('traffic', 0)
+    return
+  }
   // Drop revs as the automatic transmission shifts, and distinguish coasting.
   const gear = v < 8 ? 0 : v < 16 ? 1 : 2
   const rpm = 0.63 + v * 0.066 - gear * 0.32 + (world?.accelerating ? 0.14 : 0)
@@ -235,13 +240,13 @@ let current = ''
 export async function score(cue) {
   if (current && current === 'score' + cue && loops.has(current)) return
   current = cue ? 'score' + cue : ''
-  for (const song of ['scoretea', 'scoretime', 'scorereset']) mix(song, 0)
+  for (const song of ['scoretea', 'scoretime', 'scorereset', 'scorehouse']) mix(song, 0)
   if (!current || !ctx) return
   const name = current
   await prepareSound(name)
   if (name !== current || !buffers.has(name)) return
   if (!loops.has(name)) loops.set(name, channel(name, true))
-  mix(name, 0.23)
+  mix(name, name === 'scorehouse' ? 0.52 : 0.23)
 }
 export function pauseLine(flag, rate = 1) {
   if (activeSpeech) activeSpeech.playbackRate.value = flag ? 0 : rate
@@ -273,4 +278,12 @@ export function rideAmbience(wet, v, talking, paused, ride) {
     }
   mix('traffic', nearest * 0.29 * duck, pitch, pan)
   mix('passing', nearest * 0.47 * duck, pitch, pan)
+}
+export function railSound(speed) {
+  if (!on || !ctx) return
+  const v = Math.abs(speed)
+  mix('rail', 0.15 + Math.min(0.58, v * 0.034), 0.67 + v * 0.032)
+  mix('rick', 0)
+  mix('motor', 0)
+  mix('tires', 0)
 }

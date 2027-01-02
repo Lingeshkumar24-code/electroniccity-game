@@ -6,7 +6,7 @@ import { createSet } from './film-set'
 import { sites, cast } from './heart'
 
 const $ = (s) => document.querySelector(s)
-const key = 'again-v1'
+import { plotMap } from './navigation'
 const order = story.flatMap((scene) => scene.lines.map((line) => line[1]))
 const locales = ['en', 'ta', 'kn', 'hi']
 const languages = { kn: 'ಕನ್ನಡ', ta: 'தமிழ்', hi: 'हिन्दी', en: 'English', mix: 'Original mix' }
@@ -23,6 +23,10 @@ const voiceLang = (lang, speaker) => (lang === 'mix' ? (['b', 'k'].includes(spea
 let set
 
 export async function premiere(prefs, onExit, edition) {
+  const campaign = !!edition.map,
+    key = campaign ? 'again-map-v1' : 'again-v1'
+  let leg = null,
+    checkpoint = null
   const screen = $('#cinema'),
     menu = $('#directory'),
     entries = $('#entries'),
@@ -33,7 +37,7 @@ export async function premiere(prefs, onExit, edition) {
     act = $('#actionScene'),
     sound = $('#filmSound'),
     hold = $('#hold')
-  if (!set) set = await createSet(screen)
+  if (!set) set = await createSet(screen, prefs)
   const { outdoor } = set
   const canvas = $('#cinema canvas')
   const events = new AbortController()
@@ -79,13 +83,16 @@ export async function premiere(prefs, onExit, edition) {
         const savedIndex = story[c].lines.findIndex((l) => l[1] === savedClip)
         if (savedIndex >= 0) n = savedIndex
         done = new Set(prev.done)
+        if (campaign && Number.isInteger(prev.leg) && story[prev.leg]) checkpoint = prev.leg
       }
     } catch {}
   }
   function save(finished = false) {
+    if (edition.returnToCity) return
     try {
       localStorage[key] = JSON.stringify({
         chapter: c,
+        leg,
         line: n,
         clip: at(c, n)?.[1],
         finished,
@@ -131,6 +138,10 @@ export async function premiere(prefs, onExit, edition) {
       resetGas()
     }
     mode = next
+    $('#waypoint').hidden = true
+    $('#railStatus').hidden = true
+    screen.classList.toggle('navigating', mode === 'world')
+    $('#mapList').textContent = mode === 'world' ? 'Map' : 'World'
     paused = false
     waiting = false
     if (menu.open) menu.close()
@@ -193,6 +204,7 @@ export async function premiere(prefs, onExit, edition) {
       if (!ok && prefs.audio) $('#hint').textContent = 'Voice unavailable · Captions on'
       missed = () => {
         if (
+          !campaign &&
           interactive &&
           !done.has(c) &&
           chapterAction[c] &&
@@ -221,6 +233,7 @@ export async function premiere(prefs, onExit, edition) {
   }
   function line(a, b, cut = false) {
     changeMode('film')
+    leg = null
     c = a
     n = b
     if (c === 6 || c === 12) controls()
@@ -258,7 +271,15 @@ export async function premiere(prefs, onExit, edition) {
     hold.textContent = 'Pause'
     $('#previous').disabled = !c && !n
     $('#advance').textContent = id === 66 ? 'End' : n === scene.lines.length - 1 ? 'Next scene' : 'Next'
-    act.textContent = chapterAction[c] || 'Explore'
+    act.textContent = campaign
+      ? c === 10 && n <= 1
+        ? 'Fight drones'
+        : story[c + 1]
+          ? c === 6 || c === 12
+            ? chapterAction[c]
+            : 'Next stop'
+          : 'Finish'
+      : chapterAction[c] || 'Explore'
     $('#filmMeter').style.width = ((order.indexOf(id) + 1) / order.length) * 100 + '%'
     soundLabel()
     cue(scene.score)
@@ -274,9 +295,26 @@ export async function premiere(prefs, onExit, edition) {
   function step() {
     if (mode !== 'film') return
     if (waiting) done.add(c)
+    if (campaign && c === 10 && n === 1 && !done.has(10)) return battle()
+    if (campaign && !at(c, n + 1)) return onward()
     if (at(c, n + 1)) line(c, n + 1)
     else if (story[c + 1]) line(c + 1, 0, true)
     else finish()
+  }
+  function navigate(target) {
+    leg = target
+    c = target ? target - 1 : 0
+    n = target ? story[c].lines.length - 1 : 0
+    save()
+    if (target === 7 || target === 13) return ride(target === 7 ? 0 : 1)
+    const who = target === 0 ? null : companion(c)
+    explore(target ? story[c].site : 2, who, target)
+  }
+  function onward() {
+    if (c === 10 && !done.has(10) && n < 2) return battle()
+    done.add(c)
+    if (!story[c + 1]) return finish()
+    navigate(c + 1)
   }
   function finish() {
     changeMode('end')
@@ -303,6 +341,9 @@ export async function premiere(prefs, onExit, edition) {
     controls()
     set.pause(true)
     $('#directory strong').textContent = title
+    entries.classList.remove('hasMap')
+    resetGas()
+    resetWalk()
     entries.replaceChildren()
     if (!menu.open) menu.showModal()
   }
@@ -340,10 +381,11 @@ export async function premiere(prefs, onExit, edition) {
       sub = !sub
       editions()
     })
-    button(entries, interactive ? 'Interactive · On' : 'Continuous playback', () => {
-      interactive = !interactive
-      editions()
-    })
+    if (!campaign)
+      button(entries, interactive ? 'Interactive · On' : 'Continuous playback', () => {
+        interactive = !interactive
+        editions()
+      })
     button(entries, ultra ? '4K · On' : 'Adaptive resolution', () => {
       ultra = !ultra
       set.quality(ultra)
@@ -358,24 +400,49 @@ export async function premiere(prefs, onExit, edition) {
   }
   $('#mapList').onclick = () => {
     list('Bengaluru & beyond')
+    if (mode === 'world') {
+      const { position, site, points } = outdoor.nav
+      entries.classList.add('hasMap')
+      plotMap(entries, position, site, points)
+      if (destination !== null) {
+        heading('Next · ' + (destination + 1) + ' / 17 · ' + sites[site][0])
+        button(entries, 'Keep travelling', closeMenu).className = 'active'
+        button(entries, 'Fast travel to marker', () => explore(site, companion(c), destination)).id =
+          'goMarker'
+      }
+    }
+    // Optional activities should return to the active mission, even if
+    // the destination of the ride belongs to a much later chapter.
+    const detour = campaign && leg !== null
     heading('Activities')
-    button(entries, 'Kayal · Lake ride · 1.85 km', () => ride(0))
-    button(entries, 'Kayal · Last ride · 2.4 km', () => ride(1))
-    button(entries, '2050 · Fight drones', () => battle())
+    button(entries, 'Kayal · Lake ride · 1.85 km', () => ride(0, false, detour))
+    button(entries, 'Kayal · Last ride · 2.4 km', () => ride(1, false, detour))
+    button(entries, '2050 · Fight drones', () => battle(detour))
     heading('Explore on foot')
-    sites.forEach(([label], i) => (button(entries, label, () => explore(i, null, null)).dataset.site = i))
+    sites.forEach(
+      ([label], i) =>
+        (button(entries, label, () => explore(i, null, campaign ? leg : null)).dataset.site = i),
+    )
   }
-  function ride(index, direct = false) {
+  function ride(index, direct = false, detour = false) {
     changeMode('ride')
     $('#filmMeter').style.width = '0'
     cue(index ? 'reset' : 'tea')
+    $('#rideLeave').textContent = edition.returnToCity
+      ? 'Free Roam'
+      : direct
+        ? 'Main menu'
+        : detour
+          ? 'Return to map'
+          : 'Return to scene'
     rideUI.start(
       index,
       () => {
+        if (detour) return navigate(leg)
         done.add(index ? 12 : 6)
         line(index ? 13 : 7, 0, true)
       },
-      () => (direct ? $('#exitFilm').click() : line(c, n)),
+      () => (direct ? $('#exitFilm').click() : detour ? navigate(leg) : line(c, n)),
     )
   }
   function explore(place, partner, target) {
@@ -383,6 +450,11 @@ export async function premiere(prefs, onExit, edition) {
     const scene = story[c]
     world = { hour: scene.hour, day: c + 1 }
     destination = target
+    soundLabel()
+    $('#backToFilm').hidden = campaign && target !== null
+    $('#fleet').hidden = false
+    $('#task').textContent = ''
+    $('#waypoint span').textContent = '➤'
     $('#run').classList.remove('active')
     $('#filmMeter').style.width = '0'
     $('#arrived').hidden = true
@@ -403,14 +475,30 @@ export async function premiere(prefs, onExit, edition) {
           String(Math.floor(world.hour)).padStart(2, '0') +
           ':' +
           String(Math.floor((world.hour % 1) * 60)).padStart(2, '0')
-        $('#when').textContent = (rain ? 'Rain' : 'Clear') + ' · WASD / Shift · Drag to look · F to ride'
+        $('#when').textContent =
+          target === null
+            ? rain
+              ? 'Rain · Free roam'
+              : 'Free roam'
+            : 'Scene ' + (target + 1) + ' / 17 · ' + story[target].year
+        out.classList.toggle('rail', outdoor.kind === 'train')
+        if (outdoor.kind === 'train') {
+          $('#location').textContent = 'Railway shuttle'
+          $('#when').textContent = 'Pull back to reverse'
+        } else if (target !== null)
+          $('#location').textContent = '◆ ' + sites[story[target].site][0] + ' · ' + meters + ' m'
         $('#view').textContent = first ? 'Third person' : 'First person'
         $('#sit').textContent = sitting ? 'Stand' : 'Sit'
         landscape('valley', driving)
         $('#valleyPedals').hidden = !driving
         out.classList.toggle('motor', driving)
         if (!driving) resetGas()
-        $('#drive').textContent = driving ? 'Get off' : 'Ride bike'
+        $('#drive').textContent = driving
+          ? outdoor.kind === 'bike'
+            ? 'Get off'
+            : 'Exit ' + outdoor.kind
+          : 'Ride bike'
+        $('#fleet').hidden = driving
         $('#sit').hidden = $('#run').hidden = driving
         $('#arrived').hidden = target === null || meters > 6
         $('#arrived').textContent = 'Enter scene'
@@ -425,6 +513,7 @@ export async function premiere(prefs, onExit, edition) {
     )
   }
   function startAction() {
+    if (campaign) return onward()
     if (c === 10) {
       battle()
       return
@@ -437,9 +526,9 @@ export async function premiere(prefs, onExit, edition) {
     if (c === 6 || c === 12) return ride(c === 6 ? 0 : 1)
     explore(story[c].site, companion(c), c === 15 ? 16 : null)
   }
-  function battle() {
+  function battle(detour = false) {
     changeMode('fight')
-    returnTo = c === 10 ? Math.max(2, n) : -1
+    returnTo = detour ? -2 : c === 10 ? Math.max(2, n) : -1
     cue('time')
     $('#location').textContent = '2050  /  Electronic City'
     $('#when').textContent = 'Protect the shelter'
@@ -456,17 +545,19 @@ export async function premiere(prefs, onExit, edition) {
           set.pause(true)
           $('#retry').hidden = false
         } else {
-          done.add(10)
+          if (returnTo !== -2) done.add(10)
           delay(1300, leaveFight)
         }
       }
     })
   }
   function leaveFight() {
+    if (returnTo === -2) return navigate(leg)
+    if (returnTo >= 0) done.add(10)
     if (returnTo < 0) line(c, n)
     else line(10, returnTo)
   }
-  $('#retry').onclick = battle
+  $('#retry').onclick = () => battle(returnTo === -2)
   $('#standDown').onclick = leaveFight
   $('#arrived').onclick = () => {
     if (destination !== null) {
@@ -475,7 +566,28 @@ export async function premiere(prefs, onExit, edition) {
     }
   }
   $('#actionScene').onclick = startAction
-  $('#resume').onclick = () => line(c, n)
+  $('#backToFilm').onclick = () => line(c, n)
+  $('#radar').onclick = () => $('#mapList').click()
+  $('#radar').onkeydown = (e) => {
+    if (e.key === 'Enter') $('#mapList').click()
+  }
+  $('#fleet').onclick = () => {
+    list('Choose a vehicle')
+    function vehicleButton(label, kind) {
+      return button(entries, label, () => {
+        closeMenu()
+        outdoor.drive(kind)
+      })
+    }
+    for (const id of ['bike', 'car', 'auto', 'train'])
+      vehicleButton(
+        { bike: 'Motorcycle', car: 'Sedan', auto: 'Auto rickshaw', train: 'Railway shuttle' }[id],
+        id,
+      ).dataset.vehicle = id
+    const cars = outdoor.nearby()
+    if (cars.length) heading('On this street')
+    for (const car of cars) vehicleButton('Take nearby ' + car.obj.userData.kind, car)
+  }
   $('#drive').onclick = () => outdoor.drive()
   $('#sit').onclick = outdoor.sit
   $('#view').onclick = outdoor.view
@@ -502,7 +614,8 @@ export async function premiere(prefs, onExit, edition) {
   $('#replayLine').onclick = () => line(c, n)
   $('#again').onclick = () => {
     done.clear()
-    line(0, 0, true)
+    if (campaign) navigate(0)
+    else line(0, 0, true)
   }
   $('#wander').onclick = () => explore(0, 'k', null)
   sound.onclick = () => {
@@ -534,6 +647,8 @@ export async function premiere(prefs, onExit, edition) {
       const k = e.key.toLowerCase()
       if (mode === 'world') {
         outdoor.keys.add(k)
+        if (!e.repeat && k === 'm') $('#mapList').click()
+        if (!e.repeat && k === 'g' && !outdoor.driving) $('#fleet').click()
         if (!e.repeat && k === 'v') outdoor.view()
         if (!e.repeat && k === 'f') outdoor.drive()
         if (!e.repeat && k === 'e' && !$('#arrived').hidden) $('#arrived').click()
@@ -576,5 +691,6 @@ export async function premiere(prefs, onExit, edition) {
   set.quality(ultra)
   set.play()
   if (edition.ride != null) ride(edition.ride, true)
+  else if (campaign && (!edition.resume || checkpoint !== null)) navigate(checkpoint ?? 0)
   else line(c, n, true)
 }

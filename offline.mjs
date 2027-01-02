@@ -12,7 +12,13 @@ const { output } = await build({
 const sources = {}
 const notices = await readFile('THIRD-PARTY.txt', 'utf8')
 for (const name of await readdir('public')) {
-  const type = name.endsWith('.mp3') ? 'audio/mpeg' : name.endsWith('.jpg') ? 'image/jpeg' : 'image/webp'
+  const type = name.endsWith('.hdr')
+    ? 'application/octet-stream'
+    : name.endsWith('.mp3')
+      ? 'audio/mpeg'
+      : name.endsWith('.jpg')
+        ? 'image/jpeg'
+        : 'image/webp'
   sources[name] = 'data:' + type + ';base64,' + (await readFile('public/' + name)).toString('base64')
 }
 const css = output

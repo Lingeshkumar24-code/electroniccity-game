@@ -1,3 +1,5 @@
+import { expose, daylight, asphaltMaps } from './optics'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
 import { mesh, group, paint, box, cyl, batch, vehicle } from './models'
 import { roadBike } from './props'
@@ -50,21 +52,23 @@ function pavement(asphalt) {
   return new T.ShaderMaterial({
     uniforms: {
       road: { value: asphalt },
+      arm: { value: asphaltMaps()[0] },
       bike: { value: new T.Vector2() },
       braking: { value: 0 },
       rain: { value: 0 },
     },
     vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
- varying vec2 v;uniform sampler2D road;uniform vec2 bike;uniform float braking;uniform float rain;
+ varying vec2 v;uniform sampler2D road,arm;uniform vec2 bike;uniform float braking;uniform float rain;
  float stripe(float d,float width){return 1.-smoothstep(width,width+max(.007,fwidth(d)),abs(d));}
  void main(){
    float x=v.x,s=v.y; vec2 delta=v-bike;
    float d=length(delta);
    float grit=texture2D(road,v/8.).r;
    float ripple=texture2D(road,vec2(x*.21,s*1.52)).g-.13;
-   float wet=smoothstep(.05,.27,grit+.15*ripple);
-   vec3 c=vec3(.036,.064,.103)*(.48+3.*grit);
+   vec2 surface=texture2D(arm,v/8.).rg;
+   float wet=smoothstep(.05,.27,grit+.15*ripple)*(1.3-.55*surface.y);
+   vec3 c=vec3(.036,.064,.103)*(.48+3.*grit)*surface.x;
    float dashed=step(5.,mod(s,8.));
    float mark=stripe(abs(x)-4.,.062)*dashed+stripe(abs(x)-7.75,.083);
    c+=vec3(.52,.62,.72)*mark;
@@ -104,6 +108,77 @@ function helmet(head, color) {
   return shell
 }
 
+// Local spray follows the rear tyre. Phase and time drive the droplets
+// in the vertex shader, so accelerating does not allocate new objects.
+function tyreSpray(parent) {
+  const geo = new T.BufferGeometry()
+  const seeds = new Float32Array(192 * 3)
+  for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random()
+  geo.setAttribute('position', new T.BufferAttribute(seeds, 3))
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { time: { value: 0 }, power: { value: 0 } },
+    vertexShader: `
+    uniform float time,power;
+    varying float alpha;
+    void main(){
+      float age=fract(position.x+time*(2.2+position.y));
+      vec3 pos=vec3((position.y-.5)*(.18+age*.84),.06+power*age*(1.-age)*position.z*1.9,-.86-age*(.4+1.64*power));
+      vec4 eye=modelViewMatrix*vec4(pos,1.);
+      gl_Position=projectionMatrix*eye;
+      gl_PointSize=clamp(6./max(.5,-eye.z),1.,4.);
+      alpha=power*.48*(1.-age);
+    }`,
+    fragmentShader: `
+    varying float alpha;
+    void main(){
+      gl_FragColor=vec4(.61,.79,.91,alpha*(1.-smoothstep(.22,.5,length(gl_PointCoord-.5))));
+      #include <colorspace_fragment>
+    }`,
+  })
+  const particles = new T.Points(geo, mat)
+  particles.frustumCulled = false
+  parent.add(particles)
+  return (time, speed) => {
+    particles.visible = speed > 1
+    mat.uniforms.time.value = time
+    mat.uniforms.power.value = Math.min(1, speed / 17)
+  }
+}
+// Reflect only a patch of the road near the bike. Pavement and the
+// centre stripe remain visible through the rippled water film.
+function puddles(scene, asphalt) {
+  const ref = new Reflector(new T.PlaneGeometry(16, 44), {
+    textureWidth: 384,
+    textureHeight: 216,
+    multisample: 0,
+    clipBias: 0.002,
+  })
+  ref.rotation.x = -Math.PI / 2
+  const mat = ref.material
+  mat.transparent = true
+  mat.depthWrite = false
+  mat.uniforms.grit = { value: asphalt }
+  mat.vertexShader =
+    'varying vec2 patchUV;\n' + mat.vertexShader.replace('void main() {', 'void main() { patchUV=uv;')
+  mat.fragmentShader =
+    'uniform sampler2D grit; varying vec2 patchUV;\n' +
+    mat.fragmentShader
+      .replace(
+        'vec4 base = texture2DProj( tDiffuse, vUv );',
+        `
+    vec2 p=patchUV*vec2(2.,6.);
+    vec2 ripple=texture2D(grit,p*vec2(1.,3.)).rg-.14;
+    float film=smoothstep(.04,.26,texture2D(grit,p).r);
+    float edge=1.-smoothstep(.31,.49,max(abs(patchUV.x-.5),abs(patchUV.y-.5)));
+    vec4 base=texture2D(tDiffuse,vUv.xy/vUv.w+ripple*vec2(.021,.09));`,
+      )
+      .replace('blendOverlay( base.rgb, color ), 1.0', 'base.rgb, edge*(.09+.26*film)')
+  scene.add(ref)
+  return ref
+}
+
 export function createRide(renderer, people, load) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(57, 2, 0.055, 295)
@@ -128,6 +203,9 @@ export function createRide(renderer, people, load) {
   rim.position.set(4, 3, -6)
   scene.add(key, rim, new T.HemisphereLight(0x9ecaff, 0xe49767, 1.72))
   const road = pavement(asphalt)
+  const spray = tyreSpray(actor)
+  const mirror = puddles(scene, asphalt)
+  scene.environmentIntensity = 0.28
   const surfaces = [-1, 1].map((dir) => {
     const street = group(scene)
     ribbon(street, dir, -8, 8, 0, road)
@@ -316,6 +394,7 @@ export function createRide(renderer, people, load) {
     o.rotation.y = -Math.atan(slope(s, q.dir))
   }
   function start(index) {
+    daylight(scene, renderer, false)
     q.reset(index)
     shrine.visible = index === 1
     place(shrine, q.length + 21, -14)
@@ -444,7 +523,13 @@ export function createRide(renderer, people, load) {
     }
     shower.material.opacity = index ? 0.33 : 0.23
     rg.attributes.position.needsUpdate = true
-    renderer.render(scene, cam)
+    spray(t, speed)
+    mirror.visible = renderer.filmQuality === 2
+    if (mirror.visible) {
+      mirror.position.set(xAt(s + 9, dir), 0.004, -s - 9)
+      mirror.rotation.set(-Math.PI / 2, -Math.atan(slope(s + 9, dir)), 0, 'YXZ')
+    }
+    expose(renderer, scene, cam, 0, index ? 0.016 : 0.01, 0xf6faff)
   }
   stop()
   return { q, start, stop, frame }

@@ -1,3 +1,4 @@
+import { expose } from './optics'
 import * as T from 'three'
 import { human } from './models'
 import { mouth, lipRounding } from './audio'
@@ -104,7 +105,7 @@ export function conversation(renderer, cast) {
       camera.position.set(0.015, 1.625 * h, distance)
       camera.lookAt(0, focus * h, 0)
       camera.updateProjectionMatrix()
-      renderer.render(scene, camera)
+      expose(renderer, scene, camera, distance - 0.08, 0, 0xfffaf6)
     },
   }
 }

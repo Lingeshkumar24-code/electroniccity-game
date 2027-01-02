@@ -180,7 +180,7 @@ export function neighbourhood(scene, blocks, random, lettering, software) {
   for (let i = 0; i < 9; i++) {
     const auto = i % 3 === 0,
       dir = i % 2 ? 1 : -1
-    const obj = vehicle(scene, auto ? 0x08754f : [0xd4d4ce, 0x414e62, 0xa13f2c, 0x7e868a][i % 4], auto)
+    const obj = vehicle(scene, auto ? 0x08754f : [0xd4d4ce, 0x414e62, 0xa13f2c, 0x7e868a][i % 4], auto, true)
     const start = ((i * 61 + 36) % 184) - 72
     obj.position.set(start, 0, ((i % 5) - 2) * 40 - dir * 1.78)
     obj.rotation.y = (dir * Math.PI) / 2
@@ -188,6 +188,7 @@ export function neighbourhood(scene, blocks, random, lettering, software) {
   }
   function update(dt, t, pos, partner, day, wet) {
     for (const car of traffic) {
+      if (car.parked) continue
       const p = car.obj.position
       const yielding = [pos, partner].some(
         (q) => q && Math.abs(q.z - p.z) < 1.85 && (q.x - p.x) * car.dir >= 0 && (q.x - p.x) * car.dir < 7,
@@ -231,7 +232,7 @@ export function createRadar() {
     '<path id="route" fill="none" stroke="#fdbe61" stroke-width="1.7" stroke-dasharray="4 2"/><circle id="destination" fill="#ffbd43" stroke="white" stroke-width="1" r="3"/>'
   const mark = group.querySelector('#destination'),
     route = group.querySelector('#route')
-  return (pos, yaw, site) => {
+  return (pos, yaw, site, points = []) => {
     group.setAttribute(
       'transform',
       'rotate(' + (-yaw * 180) / Math.PI + ') translate(' + -pos.x + ' ' + -pos.z + ')',
@@ -249,17 +250,7 @@ export function createRadar() {
       f = Math.min(1, 45 / Math.max(0.01, d))
     mark.setAttribute('cx', pos.x + dx * f)
     mark.setAttribute('cy', pos.z + dz * f)
-    const roadX = Math.round(pos.x / 40) * 40,
-      roadZ = Math.round(pos.z / 40) * 40
-    const alongX = Math.abs(pos.z - roadZ) < Math.abs(pos.x - roadX)
-    route.setAttribute(
-      'd',
-      'M' +
-        pos.x +
-        ' ' +
-        pos.z +
-        (alongX ? 'V' + roadZ + 'H' + x + 'V' + z : 'H' + roadX + 'V' + z + 'H' + x),
-    )
+    route.setAttribute('d', 'M' + pos.x + ' ' + pos.z + points.map((p) => 'L' + p.x + ' ' + p.z).join(''))
     return Math.ceil(d)
   }
 }
