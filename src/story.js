@@ -39,6 +39,9 @@ export const chapters = [
       [1, 'Three Sundays in a row. You must really like this pyramid.'],
       [0, 'I haven’t looked at it once today.'],
       [1, 'I know. You’ve been staring at me through the reflection.'],
+      [1, 'Hold still. I’m trying to draw your eyes.'],
+      [0, 'Then why have you drawn them closed?'],
+      [1, 'Because every time I look up, you get shy.'],
       [
         1,
         'So, is this a date?',
@@ -99,6 +102,10 @@ export const chapters = [
         1,
         'I rehearsed this on the train. I love you. But I’m tired of feeling guilty every time I’m happy in Kochi.',
       ],
+      [0, 'I waited outside your show. I saw you laughing with them and went home.'],
+      [1, 'You were there? I saved you the front seat. I kept looking at that empty chair.'],
+      [0, 'I was jealous. I made you pay for it. I’m sorry.'],
+      [1, 'I wanted you to walk in. Even if we fought all the way home.'],
       [
         1,
         'I need us to stop. I’m breaking up with you.',
@@ -115,6 +122,8 @@ export const chapters = [
     [
       [1, 'A year later and you still found me in the rain. Welcome to my first solo show.'],
       [0, 'That’s our station. You left my footprint in.'],
+      [0, 'I got here an hour early. Front row, just like you wanted.'],
+      [1, 'I saw you. That’s why my hands stopped shaking.'],
       [
         1,
         'Of course. It’s where the story starts. How would you like it to end?',

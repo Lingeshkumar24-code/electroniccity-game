@@ -5,6 +5,7 @@ import { sites, cast } from './heart'
 
 const $ = (s) => document.querySelector(s)
 const key = 'again-v1'
+const order = story.flatMap((scene) => scene.lines.map((line) => line[1]))
 const locales = ['en', 'ta', 'kn', 'hi']
 const languages = { kn: 'ಕನ್ನಡ', ta: 'தமிழ்', hi: 'हिन्दी', en: 'English', mix: 'Original mix' }
 const chapterAction = {
@@ -62,13 +63,24 @@ export async function premiere(prefs, onExit, edition) {
       if (prev && !prev.finished && at(prev.chapter, prev.line)) {
         c = prev.chapter
         n = prev.line
+        // Saved positions from the first release only contain a line
+        // index. Resolve it against the original 67 cues before resuming.
+        const savedClip = prev.clip ?? story[c].lines.filter((l) => l[1] < 67)[n]?.[1]
+        const savedIndex = story[c].lines.findIndex((l) => l[1] === savedClip)
+        if (savedIndex >= 0) n = savedIndex
         done = new Set(prev.done)
       }
     } catch {}
   }
   function save(finished = false) {
     try {
-      localStorage[key] = JSON.stringify({ chapter: c, line: n, finished, done: [...done] })
+      localStorage[key] = JSON.stringify({
+        chapter: c,
+        line: n,
+        clip: at(c, n)?.[1],
+        finished,
+        done: [...done],
+      })
     } catch {}
   }
   function cue(name) {
@@ -174,8 +186,12 @@ export async function premiere(prefs, onExit, edition) {
         else step()
       }
       const ms = performance.now() - start
-      const minimum = [11, 52, 57, 66].includes(id) ? 4150 : id === 23 || id === 45 ? 4800 : 1400
-      const breath = id === 16 || id === 57 || id === 62 ? 1360 : scene.lines.length - 1 === n ? 930 : 410
+      const minimum = [11, 52, 57, 66, 67, 71, 78, 79, 80].includes(id)
+        ? 4150
+        : id === 23 || id === 45
+          ? 4800
+          : 1400
+      const breath = [16, 57, 62, 76, 77, 79].includes(id) ? 1360 : scene.lines.length - 1 === n ? 930 : 410
       delay(Math.max(breath, Math.max(minimum, ok ? 0 : length) + breath - ms), missed)
     }
     say(id, end, language + 'd', rate).then(() => {
@@ -200,6 +216,7 @@ export async function premiere(prefs, onExit, edition) {
       screen.classList.add('cut')
     }
     const worried = [2, 4, 10, 11, 13, 14].includes(c) || id === 60
+    const tension = [75, 76].includes(id) ? 1 : id === 74 ? 0.82 : id === 77 ? 0.64 : 0
     rate = worried && c !== 10 ? 0.965 : 1
     set.take({
       chapter: c,
@@ -208,7 +225,8 @@ export async function premiere(prefs, onExit, edition) {
       character: who,
       wet: scene.rain,
       intensity: worried ? 0.83 : 0.51,
-      emotion: worried ? 'concern' : 'calm',
+      emotion: tension ? 'argument' : worried ? 'concern' : 'calm',
+      tension,
       gaze: worried ? 'away' : 'Leo',
     })
     $('#location').textContent = scene.year + '   /   ' + sites[scene.site][0]
@@ -224,11 +242,13 @@ export async function premiere(prefs, onExit, edition) {
     $('#previous').disabled = !c && !n
     $('#advance').textContent = id === 66 ? 'End' : n === scene.lines.length - 1 ? 'Next scene' : 'Next'
     act.textContent = chapterAction[c] || 'Explore'
-    $('#filmMeter').style.width = ((id + 1) / 67) * 100 + '%'
+    $('#filmMeter').style.width = ((order.indexOf(id) + 1) / order.length) * 100 + '%'
     soundLabel()
     cue(scene.score)
     ambience(scene.rain ? 0.84 : 0.035, null)
     if ((id === 5 || id === 37) && !b) play('thunder', 0.62, 1.45)
+    if (id === 70) play('thunder', 0.31, 1.32)
+    if (id === 71) play('weights', 0.18, 0.86)
     if (id === 11) play('weights', 0.24, 1.48)
     if (id === 58) play('thunder', 0.13, 0.83)
     if (id === 23 || id === 45) ambience(scene.rain ? 0.77 : 0.03, 9)
@@ -398,9 +418,10 @@ export async function premiere(prefs, onExit, edition) {
       $('#shield').textContent = left + ' drones    ·    ' + hp + ' shields'
       if (!hp || !left) {
         $('#objective').textContent = left ? 'Shield lost' : 'Shelter secured'
-        set.pause(true)
-        if (left) $('#retry').hidden = false
-        else {
+        if (left) {
+          set.pause(true)
+          $('#retry').hidden = false
+        } else {
           done.add(10)
           delay(1300, leaveFight)
         }

@@ -1,3 +1,4 @@
+import { attachArm, attachEar } from './anatomy'
 import { makeFace } from './face'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -45,7 +46,7 @@ export function cyl(g, m, x, y, z, r, h, n = 12, top = r) {
 export function batch(g) {
   const sets = new Map()
   for (const a of [...g.children]) {
-    if (!a.isMesh || a.material.transparent) continue
+    if (!a.isMesh || a.isSkinnedMesh || a.material.transparent) continue
     a.updateMatrix()
     const geom = a.geometry.index ? a.geometry.toNonIndexed() : a.geometry.clone()
     geom.applyMatrix4(a.matrix)
@@ -124,8 +125,9 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     legs = [],
     knees = [],
     feet = [],
-    elbows = []
-  const skin = female ? 0xb46a48 : 0xa55c39,
+    elbows = [],
+    grips = []
+  const skin = female ? 0xb87858 : 0x98573c,
     hair = 0x161216,
     cloth = shirtColor || [0x63666f, 0x087a75, 0x7c3337, 0xf8a522][id],
     pants = cast?.userData?.leads ? (id === 1 ? 0xf4e8d8 : 0x6381a3) : female ? 0x28202b : 0x1b2436
@@ -135,8 +137,8 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     [-0.085, 0.219, 0.149],
     [-0.069, 0.22, 0.151],
     [-0.05, 0.215, 0.151],
-    [-0.035, 0.209, 0.146],
-    [0.02, 0.19, 0.131],
+    [-0.035, 0.219, 0.151],
+    [0.02, 0.206, 0.144],
     [0.07, 0.181, 0.124],
     [0.11, 0.185, 0.129],
     [0.22, 0.184, 0.128],
@@ -164,9 +166,9 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   neck.geometry.setAttribute('color', new T.Float32BufferAttribute(neckRGB, 3))
   const head = joint(body, 0, 0.615, 0.019)
   const skull = new T.MeshStandardMaterial({ color: hair, roughness: 0.92, map: jersey })
-  oval(head, skin, 0, 0.107, -0.016, 0.08, 0.103, 0.075)
+  oval(head, skin, 0, 0.104, -0.016, 0.084, 0.104, 0.077)
   oval(head, skin, 0, 0.071, 0.016, 0.073, 0.065, 0.048)
-  oval(head, skull, 0, 0.149, -0.046, 0.094, 0.117, 0.081)
+  oval(head, skull, 0, 0.155, -0.048, 0.091, 0.117, 0.085)
   oval(head, skull, 0, 0.2, -0.012, 0.092, 0.071, 0.075)
   for (let j = 0; j < 11; j++) {
     const side = j / 10 - 0.5
@@ -181,6 +183,28 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       0.073,
     )
     curl.rotation.set(-0.17, 0.23, -0.67)
+  }
+  if (detailed) {
+    oval(head, skull, 0, 0.117, -0.057, 0.082, 0.091, 0.071)
+    oval(head, skull, 0, 0.164, -0.018, 0.09, 0.059, 0.078)
+    // Follow the temples, hairline and nape with thin swept locks.
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 22; j++) {
+        const t = j / 21
+        const path = new T.CatmullRomCurve3([
+          new T.Vector3(side * (0.063 - 0.046 * t), 0.201 + 0.052 * t, 0.043 + 0.003 * Math.cos(j)),
+          new T.Vector3(side * (0.086 - 0.019 * t), 0.164 + 0.075 * t, 0.024),
+          new T.Vector3(side * (0.086 - 0.012 * t), 0.137 + 0.072 * t, -0.016),
+          new T.Vector3(side * (0.08 - 0.015 * t), 0.116 + 0.063 * t, -0.059),
+          new T.Vector3(side * (0.042 - 0.021 * t), 0.105 + 0.054 * t, -0.095),
+        ])
+        mesh(
+          head,
+          new T.TubeGeometry(path, 10, 0.0025 + 0.0019 * t, 5, false),
+          j % 4 === 1 ? 0x28211f : 0x161313,
+        )
+      }
+    }
   }
   if (!detailed) {
     oval(head, skin, 0, 0.11, 0.036, 0.078, 0.094, 0.058)
@@ -226,11 +250,13 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     }
   }
   for (const side of [-1, 1]) {
-    oval(head, skin, side * 0.084, 0.095, -0.002, 0.016, 0.029, 0.017)
+    attachEar(head, side, female, skin)
     const arm = joint(body, side * 0.206, 0.46, 0)
     arms.push(arm)
     loft(arm, tshirt, [
-      [-0.17, 0.075, 0.081],
+      [-0.174, 0.069, 0.074],
+      [-0.17, 0.077, 0.082],
+      [-0.165, 0.077, 0.082],
       [-0.161, 0.08, 0.08],
       [-0.05, 0.085, 0.091],
       [0.018, 0.081, 0.088],
@@ -238,29 +264,9 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       [0.076, 0.049, 0.043, 0, -side * 0.037],
       [0.084, 0, 0, 0, -side * 0.056],
     ])
-    loft(arm, skin, [
-      [-0.33, 0.046, 0.049],
-      [-0.295, 0.054, 0.055],
-      [-0.234, 0.064, 0.069, 0.005],
-      [-0.18, 0.069, 0.073],
-      [-0.127, 0.067, 0.069],
-    ])
-    arm.rotation.z = side * 0.145
     const elbow = joint(arm, 0, -0.3, 0)
     elbows.push(elbow)
-    loft(elbow, skin, [
-      [-0.279, 0.031, 0.032],
-      [-0.245, 0.033, 0.034],
-      [-0.17, 0.041, 0.043],
-      [-0.089, 0.055, 0.058],
-      [-0.046, 0.056, 0.059],
-      [0.006, 0.051, 0.055],
-      [0.033, 0.042, 0.043],
-    ])
-    oval(elbow, skin, 0, -0.305, 0.004, 0.034, 0.061, 0.042)
-    for (let k = 0; k < 4; k++)
-      oval(elbow, skin, -side * 0.005, -0.355, 0.034 - k * 0.019, 0.014, 0.038 - k * 0.002, 0.011)
-    oval(elbow, skin, -side * 0.015, -0.303, 0.04, 0.015, 0.045, 0.016).rotation.x = -0.35
+    grips.push(attachArm(arm, elbow, side, female, skin))
     const leg = joint(root, side * 0.098, 0.91, 0)
     legs.push(leg)
     loft(leg, pants, [
@@ -268,8 +274,9 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       [-0.389, 0.071, 0.08],
       [-0.33, 0.071, 0.084],
       [-0.18, 0.09, 0.105],
-      [0, 0.095, 0.101],
-      [0.042, 0.084, 0.072],
+      [-0.089, 0.091, 0.098],
+      [0, 0.082, 0.084],
+      [0.015, 0.073, 0.063],
     ])
     if (id === 0) {
       leg.scale.x = 1.075
@@ -302,7 +309,7 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
   head.scale.setScalar(1.052)
   batch(body)
   if (female) root.scale.set(0.79, 0.94, 0.88)
-  Object.assign(root.userData, { legs, knees, feet })
+  Object.assign(root.userData, { legs, knees, feet, grips })
   root.userData.head = head
   root.userData.body = body
   root.userData.arms = arms
@@ -311,12 +318,12 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
     if (c.isMesh) c.castShadow = true
   })
   root.userData.pose = (t, stride, amount, run, voice = 0, sit = false, driving = false, mood = 0) => {
-    animate?.(t, voice, mood, root.userData.round, root.userData.gaze)
-    const breath = Math.sin(t * 1.92)
+    animate?.(t, voice, mood, root.userData.round, root.userData.gaze, root.userData.anger)
+    const breath = Math.sin(t * 1.63 + id * 0.76 + 0.26 * Math.sin(t * 0.72))
     const sway = Math.cos(stride) * amount
     const bounce = 0.5 - 0.5 * Math.cos(stride * 2 - 0.24)
     body.position.y = sit ? 0.505 : 0.915 + breath * 0.004 + (bounce * (run ? 0.071 : 0.031) - 0.022) * amount
-    body.position.x = 0.025 * sway + 0.005 * Math.sin(t * 1.5) * (1 - amount)
+    body.position.x = 0.017 * sway + 0.005 * Math.sin(t * 1.5) * (1 - amount)
     body.rotation.set(
       sit ? 0.08 : amount * (run ? 0.19 : 0.055) + 0.012 * breath,
       Math.cos(stride - 0.25) * amount * 0.124,
@@ -328,6 +335,13 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
       Math.sin(t * 0.89) * 0.029,
     )
     for (let i = 0; i < 2; i++) {
+      grips[i](
+        driving
+          ? 0.88
+          : run
+            ? 0.68
+            : 0.22 + 0.045 * Math.sin(t * 1.63 + i * 2) + 0.09 * amount - 0.13 * voice,
+      )
       const a = stride + Math.PI * i,
         side = i ? 1 : -1
       // Two-link leg, heel plant and bent recovery. Ankles counter-rotate.
@@ -359,8 +373,11 @@ export function human(scene, cast, id = 0, shirtColor, detailed = !shirtColor) {
           : -0.58 + press
         : armSwing * (run ? 0.86 : 0.44) + 0.082 + amount * (run ? 0.37 : 0.14) + side * 0.02 * breath
       arms[i].rotation.z = side * (sit ? -0.063 : 0.102 + 0.022 * breath + 0.052 * amount)
+      arms[i].rotation.y = -side * (0.11 + 0.12 * amount + 0.035 * Math.sin(t * 1.26))
+      arms[i].rotation.x += 0.026 * Math.sin(t * 1.07 + i * 1.9) * (1 - amount)
+      for (const twist of elbows[i].userData.roll) twist.quaternion.identity()
       elbows[i].rotation.z = 0
-      elbows[i].rotation.y = sit && !driving ? -side * 0.18 : 0
+      elbows[i].rotation.y = sit && !driving ? -side * 0.18 : side * (0.11 + 0.04 * Math.cos(t * 1.16))
       elbows[i].rotation.x = sit
         ? driving
           ? -1.08

@@ -780,6 +780,6 @@ export async function createGame(prefs, ui) {
     setTarget,
     stand,
     openRoom,
-    film: (id, self = false) => shot.start(id, inside?.scene || scene, camera, self),
+    film: (id, self = false, cue) => shot.start(id, inside?.scene || scene, camera, self, cue),
   }
 }

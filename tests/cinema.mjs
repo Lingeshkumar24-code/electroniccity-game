@@ -4,16 +4,16 @@ import assert from 'node:assert/strict'
 const story = JSON.parse(await readFile('src/days.json', 'utf8'))
 assert.equal(story.length, 17)
 const lines = story.flatMap((s) => s.lines)
-assert.equal(lines.length, 67)
-for (const [index, [id, no, ...translations]] of lines.entries()) {
-  assert.equal(no, index)
+assert.equal(lines.length, 82)
+for (const [id, no, ...translations] of lines) {
+  assert.equal(lines.filter((l) => l[1] === no).length, 1)
   assert.ok(['you', 'ar', 'b', 'k'].includes(id))
   for (const [j, lang] of ['en', 'ta', 'kn', 'hi'].entries()) {
     assert.match(translations[j], [/[A-Za-z]/, /[஀-௿]/, /[ಀ-೿]/, /[ऀ-ॿ]/][j])
-    assert.ok((await stat('public/' + lang + 'd' + index + '.mp3')).size > 2300)
+    assert.ok((await stat('public/' + lang + 'd' + no + '.mp3')).size > 2300)
   }
 }
-console.log('67 lines × 4 languages and 17 chapters')
+console.log('82 lines × 4 languages and 17 chapters')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
@@ -74,12 +74,12 @@ try {
   await p.waitForFunction(() => window.sounds.length > 0)
   await shot('leo')
   if (process.env.CONTINUOUS) {
-    for (const [i, [who, id]] of lines.entries()) {
+    for (const [i, [, id]] of lines.entries()) {
       await p.waitForFunction((i) => window.sounds.length >= i + 1, i)
       const caption = await p.evaluate((i) => window.sounds[i], i)
       assert.equal(caption, lines[i][3])
       if (i % 5 === 0) console.log('Playing', i)
-      if ([3, 11, 23, 32, 37, 52, 57, 58, 60, 65].includes(i)) await shot('scene' + i)
+      if ([3, 11, 23, 32, 37, 52, 57, 58, 60, 65, 67, 71, 76, 80].includes(id)) await shot('scene' + id)
     }
     await p.waitForSelector('#ending:visible')
     assert.equal(await p.evaluate(() => window.sounds.length), lines.length)
@@ -124,6 +124,27 @@ try {
     }
     await click('#filmSound')
     console.log('Audio, language switch, replay, pause OK')
+    // Walk through each cue synchronously with audio muted, including
+    // newly inserted clips whose stable file IDs differ from their order.
+    const cues = await p.evaluate((count) => {
+      const click = (s) => document.querySelector(s).click()
+      click('#chapterList')
+      click('[data-chapter="0"]')
+      const sequence = []
+      for (let n = 0; n < count; n++) {
+        sequence.push([
+          JSON.parse(localStorage['again-v1']).clip,
+          document.querySelector('#words').textContent,
+        ])
+        if (n < count - 1) click('#advance')
+      }
+      return sequence
+    }, lines.length)
+    assert.deepEqual(
+      cues,
+      lines.map(([id, no, en, ta, kn]) => [no, id === 'k' || id === 'b' ? ta : kn]),
+    )
+    console.log('Full mixed-language caption sequence and checkpoints OK')
     await jump(6)
     await click('#actionScene')
     await p.waitForFunction(() => document.querySelector('#drive').textContent === 'Get off')
@@ -145,7 +166,31 @@ try {
     await click('#actionScene')
     await p.waitForSelector('#battle:visible')
     await shot('drone')
-    await click('#standDown')
+    if (process.env.RESCUE) {
+      // Fire through the canvas, using the visible formation. The drones
+      // approach the camera, so sweep slightly outward if a shot misses.
+      await p.evaluate(async () => {
+        const canvas = document.querySelector('#cinema canvas')
+        const { width, height } = canvas.getBoundingClientRect()
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+        const shields = () => Number(document.querySelector('#shield').textContent[0])
+        for (const side of [0, -1, 1]) {
+          const before = shields()
+          for (const offset of [1, 1.09, 1.18, 1.23, 1.36, 1.4]) {
+            if (before !== shields()) break
+            const clientX =
+              width / 2 + (side * offset * height * 1.635 * Math.min(2.42, (width / height) * 1.02)) / 7.4
+            canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY: height * 0.51 }))
+            await new Promise((resolve) => setTimeout(resolve, 205))
+            await frame()
+          }
+        }
+        if (shields() !== 0) throw new Error('Failed to protect the shelter')
+      })
+      await p.waitForSelector('#battle', { state: 'hidden' })
+      assert.equal(await read('#words'), story[10].lines[2][4])
+      console.log('Drone hits, shelter secured and rescue sequence OK')
+    } else await click('#standDown')
     assert.equal(await read('#speaker'), 'Arjun')
     await jump(14)
     await click('#actionScene')
@@ -162,6 +207,18 @@ try {
     await shot('roam')
     await click('#exitFilm')
     assert.equal(await p.isVisible('#cinema'), false)
+    if (process.env.RESCUE) {
+      await p.evaluate(() => {
+        localStorage.setItem('again-v1', JSON.stringify({ chapter: 14, line: 3, done: [] }))
+      })
+      await click('#tamil')
+      assert.ok(await p.isChecked('#resumeSave'))
+      await click('[data-lang="en"]')
+      await p.waitForSelector('#words:visible')
+      assert.equal(await read('#words'), lines.find((l) => l[1] === 56)[2])
+      await click('#exitFilm')
+      console.log('Original saved position resumed at correct dialogue')
+    }
     assert.deepEqual(errors, [])
     console.log('Bike, dismount, encounter, reset, ending and free roam OK')
   }

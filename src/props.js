@@ -88,3 +88,72 @@ export function drone(parent) {
   root.userData.spin = (t) => blades.forEach((r, i) => (r.rotation.y = t * (i ? 29 : -29)))
   return root
 }
+
+// Short, gravity-driven trails share one buffer for both the rescue and the playable fight.
+export function createImpacts(scene) {
+  const count = 78
+  const vertices = new Float32Array(count * 6)
+  const colors = new Float32Array(count * 6)
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.BufferAttribute(vertices, 3))
+  geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+  const sparks = new T.LineSegments(
+    geometry,
+    new T.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  sparks.frustumCulled = false
+  const bolt = mesh(scene, new T.SphereGeometry(0.023, 8, 6), paint(0xff9652, false))
+  bolt.scale.z = 11
+  bolt.visible = sparks.visible = false
+  scene.add(sparks)
+  const fragments = Array.from({ length: count }, () => ({
+    position: new T.Vector3(),
+    velocity: new T.Vector3(),
+    life: 0,
+  }))
+  let cursor = 0,
+    shooting = false
+  return {
+    clear() {
+      for (const p of fragments) p.life = 0
+      shooting = false
+      bolt.visible = sparks.visible = false
+    },
+    shot(from, to, t) {
+      shooting = true
+      bolt.position.lerpVectors(from, to, t)
+      bolt.lookAt(to)
+    },
+    burst(position) {
+      for (let i = 0; i < 35; i++) {
+        const p = fragments[cursor++ % count]
+        p.position.copy(position)
+        p.velocity.set((Math.random() - 0.5) * 3.6, Math.random() * 3.6 - 0.65, (Math.random() - 0.5) * 2.4)
+        p.life = 0.22 + Math.random() * 0.58
+      }
+    },
+    frame(dt) {
+      bolt.visible = shooting
+      shooting = false
+      let alive = 0
+      for (const p of fragments) {
+        if ((p.life -= dt) <= 0) continue
+        const i = alive++ * 6
+        p.position.toArray(vertices, i)
+        p.velocity.y -= dt * 5.3
+        p.position.addScaledVector(p.velocity, dt)
+        p.position.toArray(vertices, i + 3)
+        const intensity = Math.min(1, p.life * 3)
+        colors.set([0.6 * intensity, 0.08 * intensity, 0, intensity, intensity * 0.68, 0.23 * intensity], i)
+      }
+      sparks.visible = alive > 0
+      geometry.setDrawRange(0, alive * 2)
+      geometry.attributes.position.needsUpdate = geometry.attributes.color.needsUpdate = true
+    },
+  }
+}

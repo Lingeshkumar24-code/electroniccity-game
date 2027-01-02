@@ -1,3 +1,4 @@
+import { reach } from './anatomy'
 import * as T from 'three'
 import { human, group, paint, box, mesh, cyl, batch } from './models'
 import { mouth, lipRounding } from './audio'
@@ -16,7 +17,7 @@ function panel(parent, mat, x, y, z, w, h) {
 }
 
 import leads from './leads.json'
-import { drone, roadBike } from './props'
+import { drone, roadBike, createImpacts } from './props'
 import { createValley } from './valley'
 function lettering(text, color, bg) {
   return art(768, 156, (c) => {
@@ -232,7 +233,7 @@ export async function createSet(host) {
         new T.MeshStandardMaterial({ color: 0xf1d995, roughness: 0.23, metalness: 0.36 }),
         0.002,
       )
-      const wrist = actor.userData.elbows[0]
+      const wrist = actor.userData.elbows[0].userData.roll[2]
       cyl(wrist, 0x15191e, 0, -0.237, 0, 0.039, 0.036, 24)
       cyl(wrist, 0xb4ad96, -0.037, -0.237, 0, 0.023, 0.007, 24).rotation.z = Math.PI / 2
       cyl(wrist, 0x12151a, -0.042, -0.237, 0, 0.02, 0.004, 24).rotation.z = Math.PI / 2
@@ -366,6 +367,7 @@ export async function createSet(host) {
   cyl(cup, 0x572f18, 0, 0.051, 0, 0.059, 0.003, 24)
   const bike = roadBike(scene)
   const bots = [drone(scene), drone(scene), drone(scene)]
+  const volley = createImpacts(scene)
   const flash = new T.PointLight(0xff8a30, 0, 9)
   flash.position.set(-1, 2, 1)
   scene.add(flash)
@@ -422,13 +424,17 @@ export async function createSet(host) {
   function take(next) {
     walking = false
     action = null
+    flash.intensity = 0
     info = next
+    volley.clear()
     speaker = info.character
     age = 0
     const { chapter: c, line, clip, wet } = info
     const backgroundIndex =
       c === 8 && speaker === 'ar' ? 17 : [12, 6, 7, 13, 8, 9, 14, 3, 8, 10, 11, 6, 17, 15, 6, 16, 17][c]
     info.embrace = [11, 52, 57].includes(clip)
+    info.rescue = clip === 70 || clip === 71
+    info.touch = [36, 67, 78, 79, 80].includes(clip)
     info.ride = clip === 23 || clip === 45
     info.prayer = c === 9 && clip <= 34
     info.pair =
@@ -439,10 +445,12 @@ export async function createSet(host) {
           : ['you', 'k']
     info.wide =
       (line === 0 && c !== 8) ||
+      info.touch ||
+      info.rescue ||
       info.embrace ||
       info.ride ||
       [4, 21, 27, 36, 38, 43, 54, 62, 65, 66].includes(clip)
-    info.shoulder = c !== 15 && !info.wide && [13, 19, 24, 34, 46, 55, 60].includes(clip)
+    info.shoulder = c !== 15 && !info.wide && [13, 19, 24, 34, 46, 55, 60, 74, 75, 77].includes(clip)
     scene.background = sky[backgroundIndex + (info.wide ? 0 : 18)]
     cafe.visible = (c === 0 || c === 12 || c === 16) && !info.ride
     platform.visible = c === 15
@@ -465,7 +473,7 @@ export async function createSet(host) {
     }
     for (const b of bots) b.visible = c === 10 && info.wide
     tear[0].visible = clip === 52 || clip === 51
-    tear[1].visible = [11, 55, 57, 60].includes(clip)
+    tear[1].visible = [11, 55, 57, 60, 76, 78, 81].includes(clip)
     if (c === 16 && line >= 2) {
       people.ar.visible = people.b.visible = true
       people.ar.position.set(-1.31, 0, -1.73)
@@ -485,13 +493,14 @@ export async function createSet(host) {
     walking = false
     for (const item of [cafe, platform, umbrella, stone, cup, lightTrail, bike]) item.visible = false
     rain.visible = true
+    volley.clear()
     action = { onHit, health: 3, remaining: 3, cool: 0, clock: 0 }
     for (const actor of Object.values(people)) actor.visible = false
     for (const b of bots) b.visible = true
     scene.background = sky[11]
   }
   function fire(x, y) {
-    if (!action || action.cool > 0) return
+    if (!action || !action.remaining || !action.health || action.cool > 0) return
     const ray = new T.Raycaster()
     const rect = renderer.domElement.getBoundingClientRect()
     ray.setFromCamera(
@@ -511,6 +520,7 @@ export async function createSet(host) {
     action.cool = 0.18
     flash.intensity = 6
     if (hit) {
+      volley.burst(hit.position)
       hit.visible = false
       action.remaining--
     }
@@ -533,9 +543,10 @@ export async function createSet(host) {
       camera.aspect = width / height
       camera.updateProjectionMatrix()
     }
-    const dt = paused ? 0 : Math.min(0.085, (now - last) / 1000)
+    const elapsed = Math.max(0, (now - last) / 1000)
+    const dt = paused ? 0 : Math.min(0.085, elapsed)
     last = now
-    age += dt
+    age += paused ? 0 : Math.min(0.45, elapsed)
     time += dt
     if (walking) {
       outdoor.frame(dt, time, width / height)
@@ -562,6 +573,7 @@ export async function createSet(host) {
       rainGeo.attributes.position.needsUpdate = true
     }
     flash.intensity = Math.max(0, flash.intensity - dt * 16)
+    if (!action && info.chapter === 10 && info.rescue && age < 0.46) flash.intensity = 1.12 * (1 - age / 0.46)
     if (info.chapter === 2 && age < 0.45) flash.intensity = 3 * (0.5 + 0.5 * Math.sin(age * 35))
     if (action) {
       camera.position.set(0, 1.56, 5.65)
@@ -585,6 +597,18 @@ export async function createSet(host) {
       bot.rotation.z = 0.16 * Math.sin(j + time * 1.9)
       bot.scale.setScalar(action && narrow ? 0.51 : 1)
     })
+    if (action || info.chapter === 10) {
+      const target = bots.find((bot) => bot.visible)
+      if (target && action && action.clock > 5.6 && action.health > 0)
+        volley.shot(target.position, new T.Vector3(0, 1.3, 4.9), (action.clock - 5.6) / 0.6)
+      if (target && info.rescue && !action) {
+        const phase = (age + 0.48) % 1.68
+        const end = new T.Vector3(-0.73, 0.81, 0.17)
+        if (phase < 0.38) volley.shot(target.position, end, phase / 0.38)
+        if (phase >= 0.38 && phase - 0.38 < dt) volley.burst(end)
+      }
+      volley.frame(dt)
+    }
     if (action) {
       renderer.render(scene, camera)
       return
@@ -592,6 +616,7 @@ export async function createSet(host) {
     const [left, rightId] = info.pair
     const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1)
     const embrace = info.embrace ? smooth((age - 0.34) / 1.43) : 0
+    const answer = info.clip === 71 ? smooth((age - 0.45) / 1.5) : 0
     const shift = info.clip === 11 ? 0.81 * (1 - smooth(age / 1.35)) : 0
     gem.rotation.y = time * 1.67
     ring.rotation.set(time * 0.72, time * 0.9, 0.31)
@@ -625,7 +650,11 @@ export async function createSet(host) {
         voice = speaking ? level : 0
       const local = time + (right ? 2 : 0)
       const { pose, head, body, arms, elbows } = actor.userData
-      const mood = info.emotion === 'concern' ? 0.92 : soft ? 0.27 : 0
+      const flirt = [17, 19, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 62, 65, 67, 68, 69, 81].includes(
+        info.clip,
+      )
+      const mood = flirt ? -0.63 : info.tension ? 0.62 : info.emotion === 'concern' ? 0.92 : soft ? 0.27 : 0
+      actor.userData.anger = info.tension * (speaking ? 0.93 : 0.23)
       actor.userData.round = lipRounding()
       actor.userData.gaze = sign * (info.gaze !== 'Leo' && age < 1.1 ? -0.78 : 0.55)
       const approach = right && info.clip === 11 ? 1 - smooth(age / 1.45) : 0
@@ -641,6 +670,15 @@ export async function createSet(host) {
           arms[i].rotation.x = right ? -0.49 : -0.98
           elbows[i].rotation.x = right ? -0.98 : -0.53
         }
+        if (!right)
+          for (let i = 0; i < 2; i++) {
+            reach(
+              actor,
+              i,
+              new T.Vector3((i ? 1 : -1) * 0.3, 1.04, 0.36).applyQuaternion(bike.quaternion),
+              0.96,
+            )
+          }
         continue
       }
       if (actor.userData.strands) actor.userData.strands.rotation.x = 0.028 * Math.sin(local * 2.2)
@@ -649,12 +687,12 @@ export async function createSet(host) {
         actor.userData.shawl.rotation.z = 0.018 * Math.sin(time * 2.8)
       }
       if (speaking && info.gaze !== 'Leo') head.rotation.y += 0.22 * Math.max(0, 1 - age / 2)
-      const gap = info.clip === 57 ? 0.18 : 0.147
+      const gap = info.clip === 57 ? 0.173 : 0.151
       const closeness = [27, 36, 62].includes(info.clip) ? 0.42 : embrace
       actor.position.set(
         -sign * (half + (right ? shift : 0) - (half - gap) * closeness),
         0,
-        sign * 0.072 * embrace,
+        sign * 0.048 * embrace,
       )
       actor.rotation.y = sign * (wide ? 0.685 : 0.408) + 0.028 * Math.sin(local * 1.37)
       const dip = soft && !speaking ? 0.085 : 0
@@ -673,15 +711,54 @@ export async function createSet(host) {
       arms[index].rotation.x -= 0.164 + gesture
       elbows[index].rotation.x -= 0.39 + gesture * 3 + voice * 0.12
       elbows[index].rotation.y = sign * -0.25
+      if (flirt) {
+        head.rotation.z += sign * (0.046 + 0.025 * Math.sin(age * 2))
+        if ([26, 69, 81].includes(info.clip))
+          head.rotation.x += 0.105 * Math.sin(Math.min(1, age / 1.6) * Math.PI)
+      }
+      if (info.tension) {
+        const beat = Math.sin(Math.min(1, age / 2.8) * Math.PI) * info.tension
+        head.rotation.y += sign * 0.081 * Math.sin(age * 6) * beat
+        body.rotation.x += beat * (speaking ? 0.107 : -0.054)
+        if (speaking) {
+          arms[index].rotation.x -= beat * 0.5
+          elbows[index].rotation.x -= beat * 1.2
+          elbows[index].rotation.y += sign * 0.47
+          actor.userData.grips[index](0.052)
+        }
+        if (info.clip === 76 && age > 1.4) {
+          head.rotation.x += smooth((age - 1.4) / 1.1) * 0.18
+          head.rotation.y -= sign * 0.3 * smooth((age - 1.4) / 1.1)
+        }
+      }
+      if (info.rescue) {
+        const crouch = right ? 0.47 - 0.43 * answer : 0.21 - 0.19 * answer
+        actor.position.y = -crouch
+        body.rotation.x += crouch * 0.69
+        head.rotation.x += right ? -0.42 * (1 - answer) : 0.18 * (1 - answer)
+        arms[1 - index].rotation.x = 0.43 - answer * 0.43
+        const y = 0.865 + answer * 0.304
+        reach(
+          actor,
+          index,
+          new T.Vector3(sign * -0.015, y, 0.22 + (right ? 0.016 : -0.016)),
+          info.clip === 71 ? 0.65 : 0.24,
+          info.clip === 70 && !right ? smooth(age / 1.23) : 1,
+        )
+      }
       if (info.embrace) {
         actor.rotation.y = sign * (0.85 + 0.71 * embrace)
         body.rotation.x += 0.095 * embrace
         head.rotation.x += embrace * (right ? -0.055 : info.clip === 57 ? 0.31 : 0.12)
         head.rotation.y += embrace * (right ? 0.38 : 0.18)
         for (let j = 0; j < 2; j++) {
-          arms[j].rotation.x = T.MathUtils.lerp(arms[j].rotation.x, -1.62 + (right ? 0.18 : 0), embrace)
-          arms[j].rotation.z = (j ? 1 : -1) * 0.19
-          elbows[j].rotation.set(-0.1, (j ? 1 : -1) * 0.21, (j ? 1 : -1) * -1.1 * embrace)
+          const front = (j === 0 ? 1 : -1) * sign
+          const around = new T.Vector3(
+            sign * (info.clip === 57 ? 0.316 : 0.29),
+            right ? 1.087 : 1.279,
+            front * 0.219 - sign * 0.037,
+          )
+          reach(actor, j, around, 0.21, embrace, 1)
         }
       }
       if (info.prayer)
@@ -690,7 +767,9 @@ export async function createSet(host) {
           arms[j].rotation.z = (j ? 1 : -1) * -0.27
           elbows[j].rotation.set(-1.94, 0, (j ? 1 : -1) * -0.38)
         }
+      if (info.prayer) actor.userData.grips.forEach((grip) => grip(0.02))
       if (info.chapter === 8) {
+        actor.userData.grips[1](0.54)
         head.rotation.y *= 0.2
         head.rotation.z = -0.075
         arms[1].rotation.set(-1.68, 0, -0.04)
@@ -700,8 +779,30 @@ export async function createSet(host) {
         arms[1].rotation.x = -0.14
         elbows[1].rotation.x = -2.47
         elbows[1].rotation.y = 0.12
+        actor.userData.grips[1](0.93)
         const grip = elbows[1].localToWorld(new T.Vector3(0, -0.315, 0.012))
         umbrella.position.set(grip.x, 1.84, grip.z)
+      }
+      if (info.touch) {
+        const taps = info.clip !== 36 && info.clip !== 79
+        const tapping =
+          right && taps
+            ? Math.exp(-(((age - 1.12) / 0.115) ** 2)) + Math.exp(-(((age - 1.58) / 0.115) ** 2))
+            : 0
+        const offset = right ? 0.034 + (taps ? 0.056 * (1 - tapping) : 0) : 0
+        const handY = 1.139 + offset + 0.006 * Math.sin(time * 1.17)
+        const join = info.clip === 79 ? 1 : smooth(age / 0.78)
+        const nearHand = info.clip === 80 && !right ? 0 : index
+        reach(
+          actor,
+          nearHand,
+          new T.Vector3(sign * 0.013, handY, 0.244),
+          right ? 0.1 + 0.11 * tapping : 0.13,
+          join,
+          0,
+          true,
+        )
+        head.rotation.x += 0.18 * join * (1 - smooth((age - 1.93) / 1.23))
       }
     }
     const side = speaker === left ? -1 : 1
@@ -712,7 +813,19 @@ export async function createSet(host) {
     spoon.rotation.z = 0.23 + 0.14 * Math.exp(-age * 2) * Math.sin(age * 19)
     const drift = Math.min(1, age / 5)
     const f = people[speaker].scale.y
-    if (info.ride) {
+    if (info.rescue) {
+      const shake = Math.exp(-age * 2) * 0.05 * Math.sin(age * 21)
+      camera.position.set(0.18 + shake, 1.02 + answer * 0.41, narrow ? 3.7 : 2.57)
+      camera.lookAt(0, 1.13 + answer * 0.24, 0)
+      camera.rotateZ(shake + 0.048 * (1 - answer))
+    } else if (info.touch) {
+      const close =
+        ([67, 78, 80].includes(info.clip) ? 1 : 0) *
+        smooth((age - 0.34) / 0.56) *
+        (1 - smooth((age - 1.85) / 1.13))
+      camera.position.set(0.062, 1.62, T.MathUtils.lerp(narrow ? 4.54 : 2.4, narrow ? 1.68 : 1.07, close))
+      camera.lookAt(0, T.MathUtils.lerp(1.365, 1.159, close), 0.18)
+    } else if (info.ride) {
       camera.position.set(0.45 + Math.sin(time * 0.61) * 0.32, 1.49, narrow ? 4.9 : 3.46)
       camera.lookAt(0, 1.11, 0)
     } else if (info.embrace) {
@@ -733,7 +846,8 @@ export async function createSet(host) {
       camera.position.set(side * (-0.89 + 0.075 * drift), 1.59, 1.28)
       camera.lookAt(side * 0.235, 1.38, 0)
     } else {
-      const d = (soft ? 1.11 : 1.28) + (narrow ? 0.22 : 0) - drift * 0.068
+      const d =
+        (soft ? 1.11 : 1.28) - (info.clip === 76 ? 0.095 * drift : 0) + (narrow ? 0.22 : 0) - drift * 0.068
       camera.position.set(side * (half - 0.24) + Math.sin(time * 0.56) * 0.026, 1.61 * f + 0.052, d)
       camera.lookAt(
         side * (half - (narrow ? 0.006 : 0.084)),

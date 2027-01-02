@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { places, chapters } from '../src/story.js'
 const script = JSON.parse(await readFile('src/kannada.json', 'utf8'))
-assert.equal(Object.keys(script).length, 65)
+assert.equal(Object.keys(script).length, 74)
 for (const clip of Object.keys(script)) {
   assert.ok((await stat('public/kn' + clip + '.mp3')).size > 3000)
 }

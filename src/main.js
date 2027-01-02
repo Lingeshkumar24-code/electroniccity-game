@@ -514,7 +514,7 @@ function talk(i) {
       `<div class="filmLine"><div class="speaker"><small>${names[who]} &nbsp; / &nbsp; ${places[i].name}</small><button id="repeat" title="Replay line" aria-label="Replay Kannada line">${icon('volume-2')} ಕನ್ನಡ</button></div><div lang="kn">${linesKN[clip]}</div><p>${speech}</p><div class="list">${buttons}</div></div>`,
       'talk',
     )
-    game.film(who)
+    game.film(who, false, clip)
     document.querySelectorAll('.talk .list button').forEach(
       (b, k) =>
         (b.onclick = () => {

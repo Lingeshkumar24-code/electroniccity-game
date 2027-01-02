@@ -346,6 +346,7 @@ export function createValley(people, renderer, lettering, software) {
     sit = false
     amount = 0
     for (const actor of Object.values(people)) {
+      actor.userData.anger = actor.userData.gaze = 0
       scene.add(actor)
       actor.visible = true
       actor.userData.site = -1

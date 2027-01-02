@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { human } from './models'
-import { mouth } from './audio'
+import { mouth, lipRounding } from './audio'
 
 // The city remains paused. Draw a live, articulated actor against the last
 // street view so the dialogue camera can run at full resolution.
@@ -21,12 +21,16 @@ export function conversation(renderer, cast) {
   const actors = []
   let id = null,
     ratio,
+    age = 0,
+    last = 0,
+    chapter = -1,
+    cue = '',
     closeup = false
   return {
     get active() {
       return id !== null
     },
-    start(who, world, cam, self = false) {
+    start(who, world, cam, self = false, line = '') {
       if (id === null) {
         ratio = renderer.getPixelRatio()
         renderer.render(world, cam)
@@ -38,6 +42,10 @@ export function conversation(renderer, cast) {
         renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45, 1520 / Math.max(innerWidth, innerHeight)))
       }
       id = who
+      age = 0
+      last = 0
+      cue = line
+      chapter = Number(line[0] ?? -1)
       closeup = self
       if (!actors[id]) actors[id] = human(scene, cast, id)
       actors.forEach((a, k) => (a.visible = k === id))
@@ -53,13 +61,43 @@ export function conversation(renderer, cast) {
       const actor = actors[id],
         h = actor.scale.y,
         level = mouth()
-      actor.userData.pose(time, 0, 0, false, level)
+      age += last ? Math.min(0.12, time - last) : 0
+      last = time
+      const fight = chapter === 4
+      const tender = chapter === 1 || chapter === 5
+      const avoid = Math.max(0, 1 - age / 1.6) * (fight || chapter === 3 ? 1 : 0)
+      const direction = id === 0 ? 1 : -1
+      const { head, arms, elbows, body, grips } = actor.userData
+      actor.userData.anger = cue === '4a4' ? 0.82 : cue === '4a6' ? 0.48 : 0
+      actor.userData.gaze = direction * (0.54 - 1.2 * avoid)
+      actor.userData.round = lipRounding()
+      actor.userData.pose(
+        time,
+        0,
+        0,
+        false,
+        level,
+        false,
+        false,
+        fight ? 0.84 : chapter === 3 ? 0.46 : tender ? -0.62 : 0,
+      )
+      body.rotation.x += 0.056 * avoid
+      head.rotation.x += 0.147 * avoid + (tender ? 0.042 * Math.sin(age * 2) : 0.01)
+      head.rotation.z += direction * (tender ? 0.094 : 0.029)
+      const raised = id === 0 ? 1 : 0
+      const emphasis = Math.sin(Math.min(1, age / 2.3) * Math.PI)
+      if (['4a4', '4a5', '4a6', '5a3', '1a5', '1a3', '2a3'].includes(cue)) {
+        arms[raised].rotation.x = -0.24 - emphasis * 0.32
+        arms[raised].rotation.z = direction * 0.05
+        elbows[raised].rotation.set(-1.74 - emphasis * 0.59, -direction * 0.27, -direction * 0.39)
+        grips[raised](0.17 + 0.21 * emphasis)
+      }
       actor.rotation.y = (id === 0 ? 0.17 : -0.17) + Math.sin(time * 0.83) * 0.044
       if (closeup) actor.rotation.y = Math.sin(time * 0.65) * 0.46
       actor.userData.head.rotation.y -= actor.rotation.y * 0.38
       camera.aspect = innerWidth / innerHeight
       const landscape = innerHeight <= 540 && innerWidth > innerHeight
-      const distance = closeup ? 1.52 : 1.19
+      const distance = closeup ? 1.52 : (fight ? 1.08 : 1.2) - 0.075 * T.MathUtils.smoothstep(age, 0, 4)
       // Keep eyes on the unobscured side of a short landscape display.
       actor.position.x = landscape ? -0.146 * distance * camera.aspect : 0
       const focus = landscape ? 1.505 : closeup ? 1.46 : 1.535
