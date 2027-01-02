@@ -1,3 +1,4 @@
+import { bindStick, pedals, landscape, viewport, relative } from './touch'
 import { conversation } from './conversation'
 import { room, activities } from './interiors'
 import { play, footfall } from './audio'
@@ -172,9 +173,6 @@ export async function createGame(prefs, ui) {
     wet = 0,
     state = 0,
     drag = null,
-    stick = null,
-    joyX = 0,
-    joyY = 0,
     action = null,
     lookTime = 0,
     skyText = '',
@@ -183,15 +181,13 @@ export async function createGame(prefs, ui) {
   const focus = () => (driving ? car : player)
   const distance = (p) => Math.round(range(inside ? outside.position : focus().position, p))
   function resize() {
-    camera.aspect = innerWidth / innerHeight
+    const [w, h] = viewport()
+    camera.aspect = w / h
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
-      Math.min(
-        software ? Math.min(0.92, 920 / innerWidth) : [0.72, 1, 1.65][prefs.quality],
-        devicePixelRatio,
-      ),
+      Math.min(software ? Math.min(0.92, 920 / w) : [0.72, 1, 1.65][prefs.quality], devicePixelRatio),
     )
-    renderer.setSize(innerWidth, innerHeight)
+    renderer.setSize(w, h)
     camera.far = prefs.quality === 0 ? 111 : 285
     camera.updateProjectionMatrix()
   }
@@ -206,9 +202,8 @@ export async function createGame(prefs, ui) {
     frozen = flag
     if (!flag) shot.stop()
     keys.clear()
-    joyX = joyY = 0
-    drag = stick = null
-    $('#stick b').style.transform = ''
+    drag = null
+    resetInputs()
     if (flag) ui.ambience(inside ? 0.012 : wet * 0.25, null)
   }
   function setTarget(i) {
@@ -225,6 +220,7 @@ export async function createGame(prefs, ui) {
     const p = places[i],
       xAxis = direction(p) === 'x'
     driving = false
+    resetInputs()
     player.visible = true
     speed = 0
     pace = 0
@@ -347,6 +343,7 @@ export async function createGame(prefs, ui) {
     if (driving) car.rotation.z = 0
     if (car === sedan) play('door', 0.66, driving ? 0.95 : 1.03)
     driving = !driving
+    resetInputs()
     driver.visible = car === auto && driving
     player.visible = !driving
     if (!driving) {
@@ -400,33 +397,24 @@ export async function createGame(prefs, ui) {
   }
   canvas.onpointermove = (e) => {
     if (drag?.id !== e.pointerId) return
-    yaw += (e.clientX - drag.x) * prefs.look * 0.000105
-    tilt = clamp(tilt + (e.clientY - drag.y) * 0.004, -0.085, 0.93)
+    const [dx, dy] = relative(e.clientX - drag.x, e.clientY - drag.y)
+    yaw += dx * prefs.look * 0.000105
+    tilt = clamp(tilt + dy * 0.004, -0.085, 0.93)
     drag.x = e.clientX
     drag.y = e.clientY
     lookTime = time
   }
   canvas.onlostpointercapture = () => (drag = null)
-  const pad = $('#stick')
-  pad.onpointerdown = (e) => {
-    stick = e.pointerId
-    pad.setPointerCapture(stick)
-    pad.onpointermove(e)
-  }
-  pad.onpointermove = (e) => {
-    if (stick !== e.pointerId) return
-    const r = pad.getBoundingClientRect(),
-      x = e.clientX - r.left - r.width / 2,
-      y = e.clientY - r.top - r.height / 2,
-      l = Math.max(36, Math.hypot(x, y))
-    joyX = x / l
-    joyY = -y / l
-    $('#stick b').style.transform = 'translate(' + joyX * 36 + 'px,' + -joyY * 36 + 'px)'
-  }
-  pad.onlostpointercapture = () => {
-    stick = null
-    joyX = joyY = 0
-    $('#stick b').style.transform = ''
+  const joy = {},
+    touch = {}
+  const resetStick = bindStick($('#stick'), joy),
+    clearPedals = pedals($('#cityPedals'), touch)
+  function resetInputs() {
+    resetStick()
+    clearPedals()
+    landscape('city', driving && !frozen)
+    $('#cityPedals').hidden = !driving
+    $('#hud').classList.toggle('motor', driving)
   }
   $('#boost').onpointerdown = (e) => {
     keys.add('Boost')
@@ -435,10 +423,14 @@ export async function createGame(prefs, ui) {
   $('#boost').onlostpointercapture = () => keys.delete('Boost')
   const key = (...names) => +names.some((k) => keys.has(k))
   function move(dt) {
-    const f = clamp(key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + joyY, -1, 1),
-      r = clamp(key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + joyX, -1, 1)
+    const f = clamp(
+        key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + joy.y + Number(touch.gas || false),
+        -1,
+        1,
+      ),
+      r = clamp(key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + joy.x, -1, 1)
     if (driving) {
-      const brake = key('Space', 'Boost')
+      const brake = key('Space', 'Boost') || touch.brake
       const rick = car === auto
       speed = clamp(speed + dt * f * (speed * f < 0 ? 19 : rick ? 6.7 : 9.4), rick ? -5 : -9, rick ? 16 : 26)
       if (rick) {
@@ -563,7 +555,7 @@ export async function createGame(prefs, ui) {
     }
     ui.ambience(wet, driving ? speed : null, {
       auto: car === auto,
-      accelerating: driving && (key('KeyW', 'ArrowUp') || joyY > 0.1),
+      accelerating: driving && (key('KeyW', 'ArrowUp') || touch.gas || joy.y > 0.1),
       listener: focus().position,
       train: city.train.position,
       traffic,

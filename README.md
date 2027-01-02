@@ -47,3 +47,12 @@ Leo and his friends change the past, then discover what it costs Kayal. The stor
 After npm run offline, use CONTINUOUS=1 node tests/cinema.mjs to check the complete Tamil audio sequence in real time. UHD=1 node tests/cinema.mjs adds a 16∶9 drawing-buffer check to the interaction tests. Set GAME_URL to a deployment with a trailing slash to run against that build.
 
 See THIRD-PARTY.txt for asset credits and voice model dataset terms, including noncommercial terms for the Hindi training data. Check rights before commercial reuse.
+
+## Ride with Kayal
+
+[Choose a ride and voice track](https://electroniccity-game.vercel.app/#ride). The same rides are available from the film's World menu or the gold action in scenes 7 and 13. Continuous playback remains uninterrupted.
+
+- Choose the lake (1.85 km) or the temple (2.40 km). The roads are fictional, with assisted bends, lane steering and traffic. The conversations follow distance. Each route has eight extra lines in all four languages. Kayal's voice uses a soft breath effect.
+- On touchscreens, turn the phone sideways. Drag the left stick to steer and hold the double arrow to accelerate. The smaller pedal brakes. The driving view rotates inside the page if orientation lock is unavailable. The original city and film exploration modes also have a joystick and pedals.
+- Use WASD or the arrow keys on desktop, Space to brake, P or Escape to pause and C for Cruise. Cruise follows the road and steers around slower traffic. Any manual input takes over. The pause menu also lets you skip to the next scene.
+- Run node tests/motion.mjs to simulate both routes. After npm run offline, run CITY=1 node tests/ride.mjs to include touch controls in the original city.

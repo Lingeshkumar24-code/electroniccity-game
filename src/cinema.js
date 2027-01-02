@@ -1,3 +1,5 @@
+import { bindStick, pedals, landscape, relative } from './touch'
+import { createRideUI } from './ride-ui'
 import story from './days.json'
 import { say, stopLine, play, ambience, score, prepareSound, enable, pauseLine } from './audio'
 import { createSet } from './film-set'
@@ -56,6 +58,14 @@ export async function premiere(prefs, onExit, edition) {
   let world = { hour: 18, day: 1 },
     lastScore = null
   const translate = (values) => values[Math.max(0, locales.indexOf(lang))]
+  const resetWalk = bindStick($('#walkKeys'), outdoor.axis),
+    resetGas = pedals($('#valleyPedals'), outdoor.pedal)
+  const rideUI = createRideUI(
+    set,
+    prefs,
+    (who) => voiceLang(lang, who),
+    () => sub,
+  )
   const at = (a, b) => story[a]?.lines[b]
   if (edition.resume) {
     try {
@@ -92,7 +102,7 @@ export async function premiere(prefs, onExit, edition) {
   function controls() {
     screen.classList.remove('quiet')
     clearTimeout(idleTimer)
-    if (mode === 'film' && !paused && !waiting && !menu.open)
+    if (mode === 'film' && c !== 6 && c !== 12 && !paused && !waiting && !menu.open)
       idleTimer = setTimeout(() => {
         if (
           !closed &&
@@ -114,6 +124,12 @@ export async function premiere(prefs, onExit, edition) {
   function changeMode(next) {
     const keepHidden = mode === 'film' && next === 'film' && !menu.open && screen.classList.contains('quiet')
     cancel()
+    if (mode === 'ride') rideUI.stop()
+    if (mode === 'world') {
+      landscape('valley', false)
+      resetWalk()
+      resetGas()
+    }
     mode = next
     paused = false
     waiting = false
@@ -125,7 +141,7 @@ export async function premiere(prefs, onExit, edition) {
     fight.hidden = mode !== 'fight'
     bar.hidden = mode !== 'film'
     ending.hidden = mode !== 'end'
-    $('#filmTop').hidden = mode === 'end'
+    $('#filmTop').hidden = mode === 'end' || mode === 'ride'
     if (!keepHidden) controls()
   }
   function soundLabel() {
@@ -207,6 +223,7 @@ export async function premiere(prefs, onExit, edition) {
     changeMode('film')
     c = a
     n = b
+    if (c === 6 || c === 12) controls()
     save()
     const scene = story[c],
       [who, id, ...spoken] = scene.lines[n]
@@ -342,12 +359,26 @@ export async function premiere(prefs, onExit, edition) {
   $('#mapList').onclick = () => {
     list('Bengaluru & beyond')
     heading('Activities')
-    button(entries, 'Ride with Kayal', () => explore(0, 'k', 13, true))
+    button(entries, 'Kayal · Lake ride · 1.85 km', () => ride(0))
+    button(entries, 'Kayal · Last ride · 2.4 km', () => ride(1))
     button(entries, '2050 · Fight drones', () => battle())
     heading('Explore on foot')
     sites.forEach(([label], i) => (button(entries, label, () => explore(i, null, null)).dataset.site = i))
   }
-  function explore(place, partner, target, ride = false) {
+  function ride(index, direct = false) {
+    changeMode('ride')
+    $('#filmMeter').style.width = '0'
+    cue(index ? 'reset' : 'tea')
+    rideUI.start(
+      index,
+      () => {
+        done.add(index ? 12 : 6)
+        line(index ? 13 : 7, 0, true)
+      },
+      () => (direct ? $('#exitFilm').click() : line(c, n)),
+    )
+  }
+  function explore(place, partner, target) {
     changeMode('world')
     const scene = story[c]
     world = { hour: scene.hour, day: c + 1 }
@@ -375,6 +406,10 @@ export async function premiere(prefs, onExit, edition) {
         $('#when').textContent = (rain ? 'Rain' : 'Clear') + ' · WASD / Shift · Drag to look · F to ride'
         $('#view').textContent = first ? 'Third person' : 'First person'
         $('#sit').textContent = sitting ? 'Stand' : 'Sit'
+        landscape('valley', driving)
+        $('#valleyPedals').hidden = !driving
+        out.classList.toggle('motor', driving)
+        if (!driving) resetGas()
         $('#drive').textContent = driving ? 'Get off' : 'Ride bike'
         $('#sit').hidden = $('#run').hidden = driving
         $('#arrived').hidden = target === null || meters > 6
@@ -388,7 +423,6 @@ export async function premiere(prefs, onExit, edition) {
       },
       travel,
     )
-    if (ride) outdoor.drive()
   }
   function startAction() {
     if (c === 10) {
@@ -400,8 +434,8 @@ export async function premiere(prefs, onExit, edition) {
       line(c + 1, 0, true)
       return
     }
-    const target = [6, 12, 15].includes(c) ? c + 1 : null
-    explore(story[c].site, companion(c), target, c === 6 || c === 12)
+    if (c === 6 || c === 12) return ride(c === 6 ? 0 : 1)
+    explore(story[c].site, companion(c), c === 15 ? 16 : null)
   }
   function battle() {
     changeMode('fight')
@@ -449,13 +483,6 @@ export async function premiere(prefs, onExit, edition) {
     if (e.currentTarget.classList.toggle('active')) outdoor.keys.add('shift')
     else outdoor.keys.delete('shift')
   }
-  for (const el of document.querySelectorAll('[data-walk]')) {
-    el.onpointerdown = (e) => {
-      el.setPointerCapture(e.pointerId)
-      outdoor.keys.add(el.dataset.walk)
-    }
-    el.onlostpointercapture = () => outdoor.keys.delete(el.dataset.walk)
-  }
   canvas.onpointerdown = (e) => {
     controls()
     if (mode === 'fight') {
@@ -465,7 +492,8 @@ export async function premiere(prefs, onExit, edition) {
     if (mode === 'world') canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove = (e) => {
-    if (mode === 'world' && canvas.hasPointerCapture(e.pointerId)) outdoor.turn(e.movementX, e.movementY)
+    if (mode === 'world' && canvas.hasPointerCapture(e.pointerId))
+      outdoor.turn(...relative(e.movementX, e.movementY))
     else if (mode === 'film' && e.pointerType === 'mouse') controls()
   }
   $('#advance').onclick = step
@@ -487,6 +515,8 @@ export async function premiere(prefs, onExit, edition) {
   }
   $('#exitFilm').onclick = () => {
     cancel()
+    if (mode === 'ride') rideUI.stop()
+    landscape('valley', false)
     closed = true
     clearTimeout(idleTimer)
     score('')
@@ -500,6 +530,7 @@ export async function premiere(prefs, onExit, edition) {
     'keydown',
     (e) => {
       if (menu.open || e.metaKey || e.ctrlKey) return
+      if (mode === 'ride') return rideUI.key(e)
       const k = e.key.toLowerCase()
       if (mode === 'world') {
         outdoor.keys.add(k)
@@ -518,11 +549,25 @@ export async function premiere(prefs, onExit, edition) {
     },
     { signal: events.signal },
   )
-  window.addEventListener('keyup', (e) => outdoor.keys.delete(e.key.toLowerCase()), { signal: events.signal })
-  window.addEventListener('blur', () => outdoor.keys.clear(), { signal: events.signal })
+  window.addEventListener(
+    'keyup',
+    (e) => (mode === 'ride' ? rideUI.key(e) : outdoor.keys.delete(e.key.toLowerCase())),
+    { signal: events.signal },
+  )
+  window.addEventListener(
+    'blur',
+    () => {
+      outdoor.keys.clear()
+      resetWalk()
+      resetGas()
+      if (mode === 'ride') rideUI.pause()
+    },
+    { signal: events.signal },
+  )
   document.addEventListener(
     'visibilitychange',
     () => {
+      if (document.hidden && mode === 'ride') rideUI.pause()
       if (document.hidden && mode === 'film' && !waiting) pause(true)
     },
     { signal: events.signal },
@@ -530,5 +575,6 @@ export async function premiere(prefs, onExit, edition) {
   screen.hidden = false
   set.quality(ultra)
   set.play()
-  line(c, n, true)
+  if (edition.ride != null) ride(edition.ride, true)
+  else line(c, n, true)
 }

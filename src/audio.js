@@ -246,3 +246,31 @@ export async function score(cue) {
 export function pauseLine(flag, rate = 1) {
   if (activeSpeech) activeSpeech.playbackRate.value = flag ? 0 : rate
 }
+
+export function rideAmbience(wet, v, talking, paused, ride) {
+  if (!ctx || !on) return
+  const duck = paused ? 0 : talking ? 0.42 : 1
+  mix('rain', wet * (paused ? 0.15 : talking ? 0.33 : 0.53))
+  mix('city', 0.11 * duck)
+  mix('motor', (0.23 + v * 0.007) * duck, 0.71 + v * 0.074 - Math.floor(v / 9) * 0.34)
+  mix('tires', v * 0.019 * duck, 0.7 + v * 0.025)
+  mix('rick', 0)
+  mix('rail', 0)
+  let nearest = 0,
+    pan = 0,
+    pitch = 1
+  if (ride)
+    for (const vehicle of ride.traffic) {
+      const forward = vehicle.s - ride.travel,
+        side = vehicle.lane - ride.lane
+      const distance = Math.hypot(side, forward)
+      const gain = Math.max(0, 1 - distance / 23) ** 2
+      if (gain > nearest) {
+        nearest = gain
+        pan = side / Math.max(4, distance)
+        pitch = 1 + clamp((((v - vehicle.speed) * forward) / Math.max(1, distance)) * 0.006, -0.21, 0.21)
+      }
+    }
+  mix('traffic', nearest * 0.29 * duck, pitch, pan)
+  mix('passing', nearest * 0.47 * duck, pitch, pan)
+}

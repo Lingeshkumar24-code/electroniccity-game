@@ -1,7 +1,9 @@
 import './style.css'
+import './ride.css'
 import {
   createIcons,
   Film,
+  Bike,
   ChevronLeft,
   UserRound,
   Maximize,
@@ -32,6 +34,7 @@ import { enable, ambience, say, stopLine } from './audio'
 const $ = (s) => document.querySelector(s),
   icons = {
     Film,
+    Bike,
     ChevronLeft,
     UserRound,
     Maximize,
@@ -349,7 +352,7 @@ async function start(m) {
   }
 }
 function filmLink() {
-  document.title = ['#tamil', '#again'].includes(location.hash)
+  document.title = ['#tamil', '#again', '#ride'].includes(location.hash)
     ? 'Meendum Mudhal Murai · The Days Without You'
     : 'Monsoon Drive · Electronic City'
   document.body.classList.toggle('premiere', ['#tamil', '#again'].includes(location.hash))
@@ -361,13 +364,28 @@ filmLink()
 window.addEventListener('hashchange', filmLink)
 const language = $('#language')
 $('#langBack').onclick = () => language.close()
-$('#tamil').onclick = () => {
+let direct = false,
+  route = 0
+for (const el of document.querySelectorAll('[data-route]'))
+  el.onclick = () => {
+    route = Number(el.dataset.route)
+    for (const other of document.querySelectorAll('[data-route]'))
+      other.setAttribute('aria-pressed', String(other === el))
+  }
+$('#rideNow').onclick = () => selectLanguage(true)
+$('#tamil').onclick = () => selectLanguage(false)
+function selectLanguage(riding) {
+  direct = riding
+  $('#routeSelect').hidden = !riding
+  $('#interactive').parentNode.hidden = riding
+  $('#language h2').textContent = riding ? 'Choose a ride and language' : 'Choose your language'
+
   let save
   try {
     save = JSON.parse(localStorage.getItem('again-v1'))
   } catch {}
   const choice = $('#saveChoice')
-  choice.hidden = !save || save.finished
+  choice.hidden = riding || !save || save.finished
   if (!choice.hidden) {
     choice.innerHTML =
       '<label><input id="resumeSave" type="checkbox" checked> Continue from scene ' +
@@ -380,6 +398,7 @@ for (const el of document.querySelectorAll('#editions button'))
   el.onclick = async () => {
     const edition = {
       language: el.dataset.lang,
+      ride: direct ? route : null,
       quality: $('#ultra').checked,
       subtitle: $('#subs').checked,
       interactive: $('#interactive').checked,
@@ -390,7 +409,7 @@ for (const el of document.querySelectorAll('#editions button'))
     $('#home').hidden = true
     $('#loading').hidden = false
     $('#loading h2').textContent = 'Meendum Mudhal Murai'
-    $('#loading span').textContent = 'Loading the film…'
+    $('#loading span').textContent = direct ? 'Getting the bike ready…' : 'Loading the film…'
     enable(prefs.audio, prefs.volume)
     const leave = () => {
       mode = ''
@@ -624,3 +643,5 @@ function activity(place) {
   }
   view()
 }
+
+if (location.hash === '#ride') selectLanguage(true)

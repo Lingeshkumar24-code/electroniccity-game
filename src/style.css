@@ -1319,22 +1319,6 @@ body:not(.premiere) #tamil {
   pointer-events: auto;
   touch-action: none;
 }
-#walkKeys {
-  display: grid;
-  gap: 4px;
-  grid-template-columns: repeat(3, 1fr);
-}
-#cinema #walkKeys button {
-  width: 46px;
-  height: 46px;
-  font-size: 22px;
-}
-#walkKeys button:first-child {
-  grid-column: 2;
-}
-#walkKeys button:nth-child(2) {
-  grid-column: 1;
-}
 #activities {
   display: flex;
   flex-wrap: wrap;

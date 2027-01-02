@@ -373,11 +373,18 @@ export function createValley(people, renderer, lettering, software) {
     const a = ((hour - 6) * Math.PI) / 12,
       day = T.MathUtils.clamp(Math.sin(a) * 1.6 + 0.34, 0, 1)
     const run = keys.has('shift'),
-      turn = Number(keys.has('d')) - Number(keys.has('a'))
-    const walk = Number(keys.has('w')) - Number(keys.has('s'))
+      turn = T.MathUtils.clamp(Number(keys.has('d')) - Number(keys.has('a')) + axis.x, -1, 1)
+    const walk =
+      driving && pedal.brake
+        ? 0
+        : T.MathUtils.clamp(
+            Number(keys.has('w') || (driving && pedal.gas)) - Number(keys.has('s')) + axis.y,
+            -1,
+            1,
+          )
     if (walk) sit = false
     const targetSpeed = driving ? walk * (walk < 0 ? 4 : 12) : walk * (run ? 5.1 : 1.84)
-    speed = T.MathUtils.damp(speed, targetSpeed, driving ? (walk ? 1.48 : 3.1) : 11, dt)
+    speed = T.MathUtils.damp(speed, targetSpeed, driving ? (pedal.brake ? 8 : walk ? 1.48 : 3.1) : 11, dt)
     if (Math.abs(speed) < 0.025) speed = 0
     yaw += turn * dt * (driving ? Math.sign(speed) * Math.min(1.37, Math.abs(speed) * 0.4) : 2.08)
     const step = speed * dt,
@@ -608,7 +615,11 @@ export function createValley(people, renderer, lettering, software) {
     renderer.render(scene, camera)
     if (driving) pos.sub(drivingPosition)
   }
+  const axis = { x: 0, y: 0 },
+    pedal = {}
   return {
+    axis,
+    pedal,
     get driving() {
       return driving
     },

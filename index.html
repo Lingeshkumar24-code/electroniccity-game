@@ -42,6 +42,9 @@
           <button id="tamil">
             <i data-lucide="film"></i><span>Meendum Mudhal Murai</span><i data-lucide="chevron-right"></i>
           </button>
+          <button id="rideNow">
+            <i data-lucide="bike"></i><span>Ride with Kayal</span><i data-lucide="chevron-right"></i>
+          </button>
           <button id="free"><i data-lucide="compass"></i>Free Roam<i data-lucide="chevron-right"></i></button>
         </div>
       </section>
@@ -79,6 +82,16 @@
       <div class="keys">
         <kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Drag</kbd> Look <kbd>Esc</kbd> Pause
       </div>
+      <div id="cityPedals" hidden>
+        <div class="pedals">
+          <button data-pedal="brake" aria-label="Brake" title="Brake">
+            <svg viewBox="0 0 32 32"><path d="M7 6h18l3 20H4zM11 11l-1 10m6-10v10m5-10 1 10" /></svg>
+          </button>
+          <button data-pedal="gas" aria-label="Accelerate" title="Accelerate">
+            <svg viewBox="0 0 32 32"><path d="M5 24l11-11 11 11M5 15 16 4l11 11" /></svg>
+          </button>
+        </div>
+      </div>
       <div id="stick"><b></b></div>
       <button id="horn" class="round" hidden aria-label="Honk horn"><i data-lucide="volume-2"></i></button>
       <button id="boost" class="round" aria-label="Sprint or brake"><i data-lucide="footprints"></i></button>
@@ -88,6 +101,10 @@
       <button id="langBack" aria-label="Back">×</button>
       <small>Meendum Mudhal Murai</small>
       <h2>Choose your language</h2>
+      <div id="routeSelect" hidden>
+        <button data-route="0" aria-pressed="true">Lake ride <small>1.85 km</small></button>
+        <button data-route="1" aria-pressed="false">Last ride <small>2.40 km</small></button>
+      </div>
       <div id="editions">
         <button data-lang="kn"><b lang="kn">ಕನ್ನಡ</b>Kannada</button>
         <button data-lang="ta"><b lang="ta">தமிழ்</b>Tamil</button>
@@ -145,9 +162,16 @@
             <path d="M0 -6L4 5L0 3L-4 5Z" fill="white" />
           </svg>
         </div>
-        <div id="walkKeys">
-          <button data-walk="w">↑</button><button data-walk="a">↶</button><button data-walk="s">↓</button
-          ><button data-walk="d">↷</button>
+        <div class="thumbstick" id="walkKeys" aria-label="Walk and steer"><b></b></div>
+        <div id="valleyPedals" hidden>
+          <div class="pedals">
+            <button data-pedal="brake" aria-label="Brake" title="Brake">
+              <svg viewBox="0 0 32 32"><path d="M7 6h18l3 20H4zM11 11l-1 10m6-10v10m5-10 1 10" /></svg>
+            </button>
+            <button data-pedal="gas" aria-label="Accelerate" title="Accelerate">
+              <svg viewBox="0 0 32 32"><path d="M5 24l11-11 11 11M5 15 16 4l11 11" /></svg>
+            </button>
+          </div>
         </div>
         <div id="activities">
           <span id="task"></span><button id="arrived" hidden></button><button id="drive">Ride bike</button
@@ -155,6 +179,43 @@
           ><button id="view">Camera</button><button id="resume">Story</button>
         </div>
       </div>
+      <section id="rideUI" hidden aria-label="Motorcycle ride">
+        <div id="routeBar">
+          <button id="ridePause" title="Pause ride" aria-label="Pause ride">
+            <i data-lucide="pause"></i>
+          </button>
+          <div id="tripInfo">
+            <small id="roadName"></small><strong id="tripEnd"></strong>
+            <div class="routeTrack"><i></i></div>
+          </div>
+          <button id="cruise" aria-pressed="false">Cruise</button>
+          <button id="rideSound" aria-label="Toggle ride sound"></button>
+        </div>
+        <div id="roadHint" role="status"></div>
+        <div id="dial"><b>0</b><small>KM/H</small></div>
+        <div class="thumbstick" id="rideStick" aria-label="Steer bike"><b></b></div>
+        <div class="pedals">
+          <button data-pedal="brake" aria-label="Brake" title="Brake">
+            <svg viewBox="0 0 32 32"><path d="M7 6h18l3 20H4zM11 11l-1 10m6-10v10m5-10 1 10" /></svg>
+          </button>
+          <button data-pedal="gas" aria-label="Accelerate" title="Accelerate">
+            <svg viewBox="0 0 32 32"><path d="M5 24l11-11 11 11M5 15 16 4l11 11" /></svg>
+          </button>
+        </div>
+        <div id="rideTalk" hidden>
+          <small></small>
+          <div></div>
+          <span></span>
+        </div>
+        <div id="rideMenu" hidden>
+          <div>
+            <small id="rideOverline"></small><strong id="rideTitle"></strong>
+            <p id="rideHelp"></p>
+            <button class="gold" id="ridePlay">Resume</button><button id="rideStory">Continue story</button>
+            <button id="rideLeave">Exit</button>
+          </div>
+        </div>
+      </section>
       <div id="filmMeter"></div>
       <dialog id="directory">
         <header><strong></strong><button id="dismiss">Close</button></header>

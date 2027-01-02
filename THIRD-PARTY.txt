@@ -672,3 +672,10 @@ given ambient occlusion and finger-flexion morph targets for this game.
 Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier
 https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
 https://creativecommons.org/publicdomain/zero/1.0/
+
+Ride with Kayal
+The additional ride dialogue tracks (enr, tar, knr, hir) use the same
+language-specific voice models and attribution as the film. Kayal's new
+lines include a synthetic breath layer. The lake skyline and rain tree
+textures are generated artwork. The music and ambience reuse the game's
+original audio.

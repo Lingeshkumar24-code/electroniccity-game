@@ -1,3 +1,5 @@
+import { createRide } from './ride'
+import { viewport } from './touch'
 import { reach } from './anatomy'
 import * as T from 'three'
 import { human, group, paint, box, mesh, cyl, batch } from './models'
@@ -526,14 +528,16 @@ export async function createSet(host) {
     }
     action.onHit(action.remaining, action.health, !!hit)
   }
+  let journey, driveFrame
   function frame(now) {
-    if (paused && width === innerWidth && height === innerHeight) {
+    const [vw, vh] = viewport()
+    if (paused && width === vw && height === vh) {
       last = now
       return
     }
-    if (width !== innerWidth || height !== innerHeight) {
-      width = innerWidth
-      height = innerHeight
+    if (width !== vw || height !== vh) {
+      width = vw
+      height = vh
       renderer.setPixelRatio(
         ultra
           ? Math.min(3840 / Math.max(width, height), 2160 / Math.min(width, height))
@@ -548,6 +552,12 @@ export async function createSet(host) {
     last = now
     age += paused ? 0 : Math.min(0.45, elapsed)
     time += dt
+    if (driveFrame) {
+      const tick = paused ? 0 : Math.min(0.18, elapsed)
+      const talk = driveFrame(tick)
+      if (driveFrame) journey.frame(tick, time, width / height, talk)
+      return
+    }
     if (walking) {
       outdoor.frame(dt, time, width / height)
       return
@@ -858,6 +868,22 @@ export async function createSet(host) {
     renderer.render(scene, camera)
   }
   return {
+    get journey() {
+      return (journey ??= createRide(renderer, people, (name) =>
+        new T.TextureLoader().load(window.gameFiles?.[name] || './' + name),
+      ))
+    },
+    ride(index, onFrame) {
+      walking = false
+      action = null
+      this.journey.start(index)
+      driveFrame = onFrame
+      last = performance.now()
+    },
+    endRide() {
+      driveFrame = null
+      journey?.stop()
+    },
     take,
     combat,
     fire,

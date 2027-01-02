@@ -7,7 +7,7 @@
     "build": "vite build --base=./",
     "preview": "vite preview",
     "offline": "node offline.mjs",
-    "test": "npm run offline && node tests/game.mjs && node tests/cinema.mjs"
+    "test": "npm run offline && node tests/motion.mjs && node tests/game.mjs && node tests/cinema.mjs && node tests/ride.mjs"
   },
   "repository": {
     "type": "git",
