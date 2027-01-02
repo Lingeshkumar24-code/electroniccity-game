@@ -378,7 +378,7 @@ export function createValley(people, renderer, lettering, software) {
       driving && pedal.brake
         ? 0
         : T.MathUtils.clamp(
-            Number(keys.has('w') || (driving && pedal.gas)) - Number(keys.has('s')) + axis.y,
+            Number(keys.has('w') || (driving && !!pedal.gas)) - Number(keys.has('s')) + axis.y,
             -1,
             1,
           )

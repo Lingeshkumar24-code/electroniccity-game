@@ -209,6 +209,7 @@ try {
     await p.waitForSelector('#valleyPedals button:visible')
     assert.equal(await p.locator('#cinema').evaluate((el) => el.offsetWidth), 844)
     await shot('valleyBike')
+    assert.doesNotMatch(await p.locator('#streets').getAttribute('transform'), /NaN/)
     await click('#drive')
     await p.waitForSelector('#valleyPedals button', { state: 'hidden' })
     await click('#exitFilm')

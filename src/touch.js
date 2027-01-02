@@ -68,6 +68,8 @@ export function pedals(container, state) {
       container.querySelector('[data-pedal="' + key + '"]')?.classList.toggle('pressed', state[key])
     }
   }
+  // The player can mount before the first world frame has populated the HUD.
+  sync()
   for (const button of container.querySelectorAll('[data-pedal]')) {
     button.onpointerdown = (e) => {
       e.preventDefault()
